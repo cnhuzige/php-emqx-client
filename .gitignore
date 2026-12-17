@@ -1,0 +1,13 @@
+/vendor/
+composer.lock
+/.idea/
+/.vscode/
+.phpunit.result.cache
+.phpunit.cache/
+.php-cs-fixer.cache
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+Thumbs.db

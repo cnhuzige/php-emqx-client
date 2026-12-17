@@ -1,0 +1,45 @@
+{
+    "name": "cnhuzige/php-emqx-client",
+    "description": "EMQX 5.x REST API client for PHP: clients, subscriptions, publish, nodes, stats, alarms, bans",
+    "type": "library",
+    "keywords": ["emqx", "mqtt", "iot", "rest-api", "client"],
+    "license": "MIT",
+    "homepage": "https://github.com/cnhuzige/php-emqx-client",
+    "authors": [
+        {
+            "name": "cnhuzige"
+        }
+    ],
+    "support": {
+        "issues": "https://github.com/cnhuzige/php-emqx-client/issues",
+        "source": "https://github.com/cnhuzige/php-emqx-client"
+    },
+    "require": {
+        "php": ">=7.4",
+        "ext-json": "*",
+        "ext-mbstring": "*",
+        "guzzlehttp/guzzle": "^7.4"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^9.5"
+    },
+    "suggest": {
+        "workerman/crontab": "需要在 Webman 中定时采集客户端时安装",
+        "illuminate/support": "需要在 Laravel 中使用 Facade 时安装"
+    },
+    "autoload": {
+        "psr-4": {
+            "Cnhuzige\\Emqx\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Cnhuzige\\Emqx\\Tests\\": "tests/"
+        }
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}

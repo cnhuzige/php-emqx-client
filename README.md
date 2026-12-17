@@ -1,0 +1,303 @@
+---
+AIGC:
+    Label: "1"
+    ContentProducer: 001191440300708461136T1XGW3
+    ProduceID: ba16a4e94c0f62ebdb45e62a187523b1_dc78ab38f9c711f181d1525400cd780f
+    ReservedCode1: FKND6ovahNvRF291ZLBRsybeFcq/cH5rUDW3ynMTSXfoyu8+SiuFdydOqH2S07erc0PDYhFLF33j698PC7UfGckdG0bQFv+YqR49jM6Qwr9IgRkTFOZIwf537kjkhepCybOt6AucN40FJEBkWvmmgPYLJVp331nIjZRZfwgT/jAmj+Veye4FJB5dHYA=
+    ContentPropagator: 001191440300708461136T1XGW3
+    PropagateID: ba16a4e94c0f62ebdb45e62a187523b1_dc78ab38f9c711f181d1525400cd780f
+    ReservedCode2: FKND6ovahNvRF291ZLBRsybeFcq/cH5rUDW3ynMTSXfoyu8+SiuFdydOqH2S07erc0PDYhFLF33j698PC7UfGckdG0bQFv+YqR49jM6Qwr9IgRkTFOZIwf537kjkhepCybOt6AucN40FJEBkWvmmgPYLJVp331nIjZRZfwgT/jAmj+Veye4FJB5dHYA=
+---
+
+# cnhuzige/php-emqx-client
+
+EMQX 5.x REST API 的 PHP 客户端库。标准 Composer 包结构，PSR-4 自动加载，可直接 `composer require` 安装到任意 PHP 项目（Webman / Laravel / 原生 PHP 均可）。
+
+## 环境要求
+
+| 项 | 版本 |
+| --- | --- |
+| PHP | >= 7.4 |
+| 扩展 | ext-json、ext-mbstring |
+| 依赖 | guzzlehttp/guzzle ^7.4 |
+
+## 安装
+
+本地路径安装（未发布到 Packagist 时）：
+
+```json
+{
+    "repositories": [
+        { "type": "path", "url": "../emqx-client" }
+    ],
+    "require": {
+        "cnhuzige/php-emqx-client": "*"
+    }
+}
+```
+
+```bash
+composer require cnhuzige/php-emqx-client
+```
+
+发布到 Packagist 后直接 `composer require cnhuzige/php-emqx-client` 即可。
+
+## 快速开始
+
+```php
+require __DIR__ . '/vendor/autoload.php';
+
+use Cnhuzige\Emqx\EmqxClient;
+
+$emqx = new EmqxClient([
+    'base_url'   => 'http://127.0.0.1:18083',
+    'api_key'    => 'your_api_key',
+    'secret_key' => 'your_secret_key',
+    'timeout'    => 30,   // 可选，默认 30 秒
+    'retry'      => 1,    // 可选，连接失败重试次数
+    'page_size'  => 1000, // 可选，翻页每页条数
+]);
+
+// 健康检查
+var_dump($emqx->ping()); // true
+
+// 全量 clientid（自动翻页，返回数组，不落文件）
+$ids = $emqx->clients()->ids();
+echo count($ids);
+
+// 单个客户端详情，不存在返回 null
+$client = $emqx->clients()->get('868471086438227');
+
+// 发布消息
+$emqx->publish()->message('zhl/down/868471086438227', ['cmd' => 'reboot'], 0);
+```
+
+## 接口一览
+
+### clients() —— `/api/v5/clients`
+
+| 方法 | 说明 | 返回 |
+| --- | --- | --- |
+| `paginate(array $filters)` | 单页查询 | `{data, meta}` |
+| `all(array $filters)` | 全量客户端（自动翻页） | `array` |
+| `ids(array $filters)` | 全量 clientid | `string[]` |
+| `onlineIds(array $filters)` | 在线 clientid | `string[]` |
+| `get(string $clientId)` | 客户端详情 | `array\|null` |
+| `isOnline(string $clientId)` | 是否在线 | `bool` |
+| `kickout(string $clientId)` | 踢下线 | `bool` |
+| `kickoutBatch(string[])` | 批量踢下线 | `bool` |
+| `subscriptions(string $clientId)` | 客户端订阅列表 | `array` |
+| `subscribe($clientId, $topic, $qos)` | 代订阅 | `bool` |
+| `unsubscribe($clientId, $topic)` | 代退订 | `bool` |
+| `authInfo(string $clientId)` | 认证信息 | `array\|null` |
+
+过滤器示例：`['username' => 'lamp', 'conn_state' => 'connected', 'node' => 'emqx@node1']`
+
+### subscriptions() —— `/api/v5/subscriptions`
+
+| 方法 | 说明 |
+| --- | --- |
+| `paginate(array $filters)` | 单页订阅 |
+| `all(array $filters)` | 全量订阅 |
+| `forClient(string $clientId)` | 指定客户端订阅，客户端不存在返回 `[]` |
+| `byTopic(string $topic)` | 按主题过滤 |
+| `topics(array $filters)` | 主题列表 |
+| `topicRoutes(string $topic)` | 主题路由节点 |
+
+### publish() —— `/api/v5/publish`
+
+| 方法 | 说明 |
+| --- | --- |
+| `message($topic, $payload, $qos = 0, $retain = false, $clientId = null, $encoding = 'plain')` | 发布单条，数组 payload 自动 JSON 编码 |
+| `bulk(array $messages)` | 批量发布 |
+
+### nodes() —— `/api/v5/nodes`
+
+`all()`、`get($node)`、`stats($node)`、`metrics($node)`、`clientDistribution()`
+
+### stats() —— `/api/v5/stats` `/api/v5/metrics`
+
+`stats()`、`metrics()`、`monitor()`、`monitorCurrent()`、`overview()`（统计与指标合并）
+
+### alarms() / banned()
+
+`alarms()->all()`、`alarms()->history()`、`alarms()->clear()`
+`banned()->all()`、`banned()->ban($who, $value, $seconds, $reason, $as)`、`banned()->unban($who, $value, $as)`
+
+### 通用兜底
+
+```php
+// 调用本包未封装的接口
+$ret = $emqx->request('GET', 'api/v5/listeners', ['limit' => 100]);
+```
+
+## 异常
+
+| 异常类 | 触发场景 |
+| --- | --- |
+| `Exception\EmqxException` | 基础异常，含 `getEmqxCode()` / `getHttpStatus()` / `getRawBody()` |
+| `Exception\AuthenticationException` | HTTP 401/403，如 `BAD_API_KEY_OR_SECRET` |
+| `Exception\NotFoundException` | HTTP 404，如 `CLIENTID_NOT_FOUND` |
+
+```php
+use Cnhuzige\Emqx\Exception\AuthenticationException;
+use Cnhuzige\Emqx\Exception\NotFoundException;
+
+try {
+    $emqx->clients()->get('not-exist');
+} catch (NotFoundException $e) {
+    // 用 get() 时内部已放行 404 返回 null，此处仅作演示
+}
+```
+
+## 环境变量方式配置
+
+```php
+$emqx = new EmqxClient(null); // 或
+use Cnhuzige\Emqx\Config;
+use Cnhuzige\Emqx\EmqxClient;
+$emqx = new EmqxClient(Config::fromEnv());
+```
+
+支持：`EMQX_BASE_URL`、`EMQX_API_KEY`、`EMQX_SECRET_KEY`、`EMQX_TIMEOUT`、`EMQX_RETRY`
+
+## Webman 集成
+
+本包不提供全局静态单例，推荐在容器里注册（`config/container.php`）：
+
+```php
+use Cnhuzige\Emqx\EmqxClient;
+use Webman\Container;
+
+return [
+    EmqxClient::class => function () {
+        return new EmqxClient(config('emqx', []));
+    },
+];
+```
+
+定时采集任务（`workerman/crontab`）：
+
+```php
+use Workerman\Crontab\Crontab;
+use Cnhuzige\Emqx\EmqxClient;
+
+new Crontab('0 */5 * * * *', function () {
+    /** @var EmqxClient $emqx */
+    $emqx = container(EmqxClient::class);
+    $ids  = $emqx->clients()->onlineIds();
+    // $ids 直接在内存中使用，不落文件
+});
+```
+
+## Laravel 集成
+
+`config/app.php` 注册：
+
+```php
+'providers' => [
+    Cnhuzige\Emqx\Integration\Laravel\EmqxServiceProvider::class,
+],
+```
+
+```bash
+php artisan vendor:publish --tag=emqx-config
+```
+
+使用：
+
+```php
+$ids = app(\Cnhuzige\Emqx\EmqxClient::class)->clients()->ids();
+// 或
+$ids = app('emqx')->clients()->ids();
+```
+
+## 全量接口清单（293 个）
+
+接口清单由实例 swagger 自动解析生成，不是手工整理：
+
+- `docs/API清单.md`：按 39 个分组排列的完整表格（方法、路径、路径参数、查询参数、Body、说明）
+- `docs/api_endpoints.csv`：同数据 CSV，便于筛选/导入表格
+
+当前清单口径（EMQX API 5.8.8，Base path `/api/v5`）：
+
+| 指标 | 数值 |
+| --- | --- |
+| path 数量 | 194 |
+| 接口数量 | 293 |
+| 分组数量 | 39 |
+| 已废弃接口 | 1 |
+
+| 分组 | 数量 | 分组 | 数量 | 分组 | 数量 |
+| --- | --- | --- | --- | --- | --- |
+| Authorization | 25 | Configs | 17 | Authentication | 14 |
+| Gateway Listeners | 14 | Clients | 14 | Actions | 13 |
+| MQTT | 13 | Sources | 13 | Rules | 12 |
+| Bridges | 11 | Gateway Authentication | 11 | Listeners | 10 |
+| Plugins | 9 | Connectors | 9 | Trace | 8 |
+| Dashboard | 8 | Metrics | 7 | ExHook | 7 |
+| Relup | 7 | Data Backup | 6 | Cluster | 6 |
+| Gateway Clients | 6 | Retainer | 6 | Monitor | 5 |
+| API Keys | 5 | LwM2M Gateways | 4 | Nodes | 4 |
+| Gateways | 4 | Slow Subscriptions | 4 | Banned | 4 |
+| Telemetry | 3 | Alarms | 3 | Topics | 2 |
+| Auto Subscribe | 2 | Publish | 2 | Error Codes | 2 |
+| Status | 1 | CoAP Gateways | 1 | Subscriptions | 1 |
+
+本包只对高频分组（Clients / Subscriptions / Publish / Nodes / Stats / Alarms / Banned）做了显式封装，其余接口用通用调用：
+
+```php
+// 通用调用：method + path + query + body
+$emqx->request('GET', 'api/v5/listeners', ['limit' => 100]);
+$emqx->request('POST', 'api/v5/plugins/emqx_web_hook/enable/true');
+
+// 接口自省
+$all   = $emqx->endpoints();          // 全部 293 条
+$conf  = $emqx->endpoints('Configs'); // 指定分组
+$stat  = $emqx->groups();             // 分组 -> 数量
+$hit   = \Cnhuzige\Emqx\Api\Definitions::search('listener'); // 关键字检索
+```
+
+`Definitions::ENDPOINTS` 每项结构：`[group, method, path, path_params[], query_params[], has_body]`。
+
+## 目录结构
+
+```
+emqx-client/
+├── composer.json
+├── config/emqx.php                    # 可发布的示例配置
+├── docs/
+│   ├── API清单.md                      # 293 个接口完整清单
+│   └── api_endpoints.csv              # 同数据 CSV
+├── src/
+│   ├── EmqxClient.php                 # 统一入口
+│   ├── Config.php                     # 配置对象
+│   ├── Api/                           # 接口分组
+│   │   ├── AbstractApi.php
+│   │   ├── Definitions.php            # 全量接口定义（自动生成）
+│   │   ├── Clients.php
+│   │   ├── Subscriptions.php
+│   │   ├── Publish.php
+│   │   ├── Nodes.php
+│   │   ├── Stats.php
+│   │   ├── Alarms.php
+│   │   └── Banned.php
+│   ├── Exception/
+│   │   ├── EmqxException.php
+│   │   ├── AuthenticationException.php
+│   │   └── NotFoundException.php
+│   ├── Integration/Laravel/
+│   │   └── EmqxServiceProvider.php
+│   └── Transport/
+│       └── HttpTransport.php          # 鉴权 + 重试 + 错误映射
+└── README.md
+```
+
+## 说明
+
+- 鉴权为 HTTP Basic：`base64(api_key:secret_key)`，对应 EMQX Dashboard「API 密钥」页面生成的值
+- 列表接口统一按 `meta.hasnext` 自动翻页，带 `maxPages` 保护（默认 1000 页）
+- `all()/ids()` 返回内存数组，不写文件；需要持久化由业务层自行处理
+- 客户端为无状态对象，API 分组实例按需创建并缓存于客户端内部
+- `Definitions.php` 与 `docs/` 由 swagger 自动生成，升级 EMQX 后重新生成即可对齐
+*（内容由AI生成，仅供参考）*

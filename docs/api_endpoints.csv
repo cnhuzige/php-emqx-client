@@ -1,0 +1,294 @@
+﻿tag,method,path,path_params,query_params,has_body,deprecated,summary
+API Keys,GET,/api_key,,,no,no,Return api_key list. This API can only be requested using a bearer tok…
+API Keys,POST,/api_key,,,yes,no,Create new api_key. This API can only be requested using a bearer toke…
+API Keys,DELETE,/api_key/{name},,,no,no,Delete the specific api_key. This API can only be requested using a be…
+API Keys,GET,/api_key/{name},,,no,no,Return the specific api_key. This API can only be requested using a be…
+API Keys,PUT,/api_key/{name},,,yes,no,Update the specific api_key. This API can only be requested using a be…
+Actions,GET,/action_types,,,no,no,List available action types
+Actions,GET,/actions,,,no,no,List bridges
+Actions,POST,/actions,,,yes,no,Create bridge
+Actions,DELETE,/actions/{id},id,also_delete_dep_actions,no,no,Delete bridge
+Actions,GET,/actions/{id},id,,no,no,Get bridge
+Actions,PUT,/actions/{id},id,,yes,no,Update bridge
+Actions,PUT,/actions/{id}/enable/{enable},id|enable,,no,no,Enable or disable bridge
+Actions,GET,/actions/{id}/metrics,id,,no,no,Get action metrics
+Actions,PUT,/actions/{id}/metrics/reset,id,,no,no,Reset action metrics
+Actions,POST,/actions/{id}/{operation},id|operation,,no,no,Manually start a bridge
+Actions,POST,/actions_probe,,,yes,no,Test creating bridge
+Actions,GET,/actions_summary,,,no,no,Summarize actions
+Actions,POST,/nodes/{node}/actions/{id}/{operation},node|id|operation,,no,no,Manually start a bridge on a given node
+Alarms,DELETE,/alarms,,,no,no,Remove all historical alarms.
+Alarms,GET,/alarms,,activated,no,no,"List currently activated alarms or historical alarms, determined by qu…"
+Alarms,POST,/alarms/force_deactivate,,,yes,no,Force deactivate an alarm. This operation will forcefully deactivate a…
+Authentication,GET,/authentication,,,no,no,List authenticators for global authentication.
+Authentication,POST,/authentication,,,yes,no,Create authenticator for global authentication.
+Authentication,PUT,/authentication/order,,,yes,no,Reorder all authenticators in global authentication chain.
+Authentication,DELETE,/authentication/{id},id,,no,no,Delete authenticator from global authentication chain.
+Authentication,GET,/authentication/{id},id,,no,no,Get authenticator from global authentication chain.
+Authentication,PUT,/authentication/{id},id,,yes,no,Update authenticator from global authentication chain.
+Authentication,POST,/authentication/{id}/import_users,id,type,yes,no,Import users into authenticator in global authentication chain.
+Authentication,PUT,/authentication/{id}/position/{position},id|position,,no,no,Move authenticator in global authentication chain.
+Authentication,GET,/authentication/{id}/status,id,,no,no,Get authenticator status from global authentication chain.
+Authentication,GET,/authentication/{id}/users,id,like_user_id|is_superuser,no,no,List users in authenticator in global authentication chain.
+Authentication,POST,/authentication/{id}/users,id,,yes,no,Create users for authenticator in global authentication chain.
+Authentication,DELETE,/authentication/{id}/users/{user_id},id|user_id,,no,no,Delete user in authenticator in global authentication chain.
+Authentication,GET,/authentication/{id}/users/{user_id},id|user_id,,no,no,Get user from authenticator in global authentication chain.
+Authentication,PUT,/authentication/{id}/users/{user_id},id|user_id,,yes,no,Update user in authenticator in global authentication chain.
+Authorization,DELETE,/authorization/cache,,,no,no,Clean all authorization cache in the cluster.
+Authorization,GET,/authorization/settings,,,no,no,Get authorization settings
+Authorization,PUT,/authorization/settings,,,yes,no,Update authorization settings
+Authorization,GET,/authorization/sources,,,no,no,List all authorization sources
+Authorization,POST,/authorization/sources,,,yes,no,Add a new source
+Authorization,DELETE,/authorization/sources/built_in_database/rules,,,no,no,"Delete all rules for all 'users', 'clients' and 'all'"
+Authorization,DELETE,/authorization/sources/built_in_database/rules/all,,,no,no,Delete rules for 'all'
+Authorization,GET,/authorization/sources/built_in_database/rules/all,,,no,no,Show the list of rules for 'all'
+Authorization,POST,/authorization/sources/built_in_database/rules/all,,,yes,no,Create/Update the list of rules for 'all'.
+Authorization,GET,/authorization/sources/built_in_database/rules/clients,,like_clientid,no,no,Show the list of rules for clients
+Authorization,POST,/authorization/sources/built_in_database/rules/clients,,,yes,no,Add new rule for 'clientid'
+Authorization,DELETE,/authorization/sources/built_in_database/rules/clients/{clientid},,,no,no,Delete rule for 'clientid'
+Authorization,GET,/authorization/sources/built_in_database/rules/clients/{clientid},,,no,no,Get rule for 'clientid'
+Authorization,PUT,/authorization/sources/built_in_database/rules/clients/{clientid},,,yes,no,Set rule for 'clientid'
+Authorization,GET,/authorization/sources/built_in_database/rules/users,,like_username,no,no,Show the list of rules for users
+Authorization,POST,/authorization/sources/built_in_database/rules/users,,,yes,no,Add new rule for 'username'
+Authorization,DELETE,/authorization/sources/built_in_database/rules/users/{username},,,no,no,Delete rule for 'username'
+Authorization,GET,/authorization/sources/built_in_database/rules/users/{username},,,no,no,Get rule for 'username'
+Authorization,PUT,/authorization/sources/built_in_database/rules/users/{username},,,yes,no,Set rule for 'username'
+Authorization,PUT,/authorization/sources/order,,,yes,no,Reorder all authorization sources.
+Authorization,DELETE,/authorization/sources/{type},type,,no,no,Delete source
+Authorization,GET,/authorization/sources/{type},type,,no,no,Get a authorization source
+Authorization,PUT,/authorization/sources/{type},type,,yes,no,Update source
+Authorization,POST,/authorization/sources/{type}/move,type,,yes,no,Change the exection order of sources
+Authorization,GET,/authorization/sources/{type}/status,type,,no,no,Get a authorization source
+Auto Subscribe,GET,/mqtt/auto_subscribe,,,no,no,Get auto subscribe topic list
+Auto Subscribe,PUT,/mqtt/auto_subscribe,,,yes,no,Update auto subscribe topic list
+Banned,DELETE,/banned,,,no,no,Clear all banned data.
+Banned,GET,/banned,,clientid|username|peerhost|like_clientid|like_username|like_peerhost|like_peerhost_net,no,no,"List all currently banned client IDs, usernames and IP addresses.<br/F…"
+Banned,POST,/banned,,,yes,no,"Add a client ID, username or IP address to the blacklist."
+Banned,DELETE,/banned/{as}/{who},as|who,,no,no,"Remove a client ID, username or IP address from the blacklist."
+Bridges,GET,/bridges,,,no,no,List bridges
+Bridges,POST,/bridges,,,yes,no,Create bridge
+Bridges,DELETE,/bridges/{id},id,,no,no,Delete bridge
+Bridges,GET,/bridges/{id},id,,no,no,Get bridge
+Bridges,PUT,/bridges/{id},id,,yes,no,Update bridge
+Bridges,PUT,/bridges/{id}/enable/{enable},id|enable,,no,no,Enable or disable bridge
+Bridges,GET,/bridges/{id}/metrics,id,,no,no,Get bridge metrics
+Bridges,PUT,/bridges/{id}/metrics/reset,id,,no,no,Reset bridge metrics
+Bridges,POST,/bridges/{id}/{operation},id|operation,,no,no,Stop or restart bridge
+Bridges,POST,/bridges_probe,,,yes,no,Test creating bridge
+Bridges,POST,/nodes/{node}/bridges/{id}/{operation},node|id|operation,,no,no,Stop/restart bridge
+Clients,GET,/clients,,node|username|ip_address|conn_state|clean_start|proto_ver|like_clientid|like_username|gte_created_at|lte_created_at|gte_connected_at|lte_connected_at|clientid,no,no,List clients
+Clients,POST,/clients/kickout/bulk,,,yes,no,Kick out a batch of client by client IDs
+Clients,DELETE,/clients/{clientid},clientid,,no,no,Kick out client by client ID
+Clients,GET,/clients/{clientid},clientid,,no,no,Get clients info by client ID
+Clients,DELETE,/clients/{clientid}/authorization/cache,clientid,,no,no,Clean client authz cache in the cluster.
+Clients,GET,/clients/{clientid}/authorization/cache,clientid,,no,no,Get client authz cache in the cluster.
+Clients,GET,/clients/{clientid}/inflight_messages,clientid,payload|max_payload_bytes,no,no,Get client in-flight messages
+Clients,GET,/clients/{clientid}/mqueue_messages,clientid,payload|max_payload_bytes,no,no,Get client mqueue messages
+Clients,POST,/clients/{clientid}/subscribe,clientid,,yes,no,Subscribe
+Clients,POST,/clients/{clientid}/subscribe/bulk,clientid,,yes,no,Subscribe bulk
+Clients,GET,/clients/{clientid}/subscriptions,clientid,,no,no,Get client subscriptions
+Clients,POST,/clients/{clientid}/unsubscribe,clientid,,yes,no,Unsubscribe
+Clients,POST,/clients/{clientid}/unsubscribe/bulk,clientid,,yes,no,Unsubscribe bulk
+Clients,GET,/sessions_count,,since,no,no,"Get the total number of sessions in the cluster.<br/By default, it inc…"
+Cluster,GET,/cluster,,,no,no,Get cluster info
+Cluster,GET,/cluster/invitation,,,no,no,Get the execution status of all asynchronous invite status per node
+Cluster,GET,/cluster/topology,,,no,no,Get RLOG cluster topology: connections between core and replicant node…
+Cluster,DELETE,/cluster/{node}/force_leave,,,no,no,Force leave node from cluster
+Cluster,PUT,/cluster/{node}/invite,,,yes,no,Invite node to cluster
+Cluster,PUT,/cluster/{node}/invite_async,,,no,no,Send a join invitation to a node to join the cluster but do not wait f…
+CoAP Gateways,POST,/gateways/coap/clients/{clientid}/request,clientid,,yes,no,Send a Request to a Client
+Configs,GET,/configs,,key|node,no,no,"Get all the configurations of the specified keys, including hot and no…"
+Configs,PUT,/configs,,mode|ignore_readonly,yes,no,Update the configurations of the specified keys.
+Configs,GET,/configs/alarm,,,no,no,Get the sub-configurations under alarm
+Configs,PUT,/configs/alarm,,,yes,no,Update the sub-configurations under alarm
+Configs,GET,/configs/broker,,,no,no,Get the sub-configurations under broker
+Configs,PUT,/configs/broker,,,yes,no,Update the sub-configurations under broker
+Configs,GET,/configs/dashboard,,,no,no,Get the sub-configurations under dashboard
+Configs,PUT,/configs/dashboard,,,yes,no,Update the sub-configurations under dashboard
+Configs,GET,/configs/global_zone,,,no,no,Get the MQTT-related configuration
+Configs,PUT,/configs/global_zone,,,yes,no,Update MQTT-related configuration
+Configs,GET,/configs/log,,,no,no,Get the sub-configurations under log
+Configs,PUT,/configs/log,,,yes,no,Update the sub-configurations under log
+Configs,GET,/configs/sys_topics,,,no,no,Get the sub-configurations under sys_topics
+Configs,PUT,/configs/sys_topics,,,yes,no,Update the sub-configurations under sys_topics
+Configs,GET,/configs/sysmon,,,no,no,Get the sub-configurations under sysmon
+Configs,PUT,/configs/sysmon,,,yes,no,Update the sub-configurations under sysmon
+Configs,POST,/configs_reset/{rootname},rootname,conf_path,no,no,Reset the config entry specified by the query string parameter conf_pa…
+Connectors,GET,/connectors,,,no,no,List connectors
+Connectors,POST,/connectors,,,yes,no,Create connector
+Connectors,DELETE,/connectors/{id},id,,no,no,Delete connector
+Connectors,GET,/connectors/{id},id,,no,no,Get connector
+Connectors,PUT,/connectors/{id},id,,yes,no,Update connector
+Connectors,PUT,/connectors/{id}/enable/{enable},id|enable,,no,no,Enable or disable connector
+Connectors,POST,/connectors/{id}/{operation},id|operation,,no,no,Manually start a connector
+Connectors,POST,/connectors_probe,,,yes,no,Test creating connector
+Connectors,POST,/nodes/{node}/connectors/{id}/{operation},node|id|operation,,no,no,Manually start a connector on a given node
+Dashboard,POST,/login,,,yes,no,Dashboard authentication
+Dashboard,POST,/logout,,,yes,no,"Dashboard user logout.<br/This endpoint is only for the Dashboard, not…"
+Dashboard,GET,/schemas/{name},name,,no,no,Get the schema JSON of the specified name. NOTE: only intended for EMQ…
+Dashboard,GET,/users,,,no,no,Dashboard list users
+Dashboard,POST,/users,,,yes,no,Create dashboard user
+Dashboard,DELETE,/users/{username},username,,no,no,Delete dashboard user
+Dashboard,PUT,/users/{username},username,,yes,no,Update dashboard user description
+Dashboard,POST,/users/{username}/change_pwd,username,,yes,no,Change dashboard user password
+Data Backup,POST,/data/export,,,yes,no,Export a data backup file
+Data Backup,GET,/data/files,,,no,no,List backup files
+Data Backup,POST,/data/files,,,yes,no,Upload a data backup file
+Data Backup,DELETE,/data/files/{filename},filename,node,no,no,Delete a data backup file
+Data Backup,GET,/data/files/{filename},filename,node,no,no,Download a data backup file
+Data Backup,POST,/data/import,,,yes,no,Import a data backup file
+Error Codes,GET,/error_codes,,,no,no,API Error Codes
+Error Codes,GET,/error_codes/{code},code,,no,no,API Error Codes
+ExHook,GET,/exhooks,,,no,no,List all servers
+ExHook,POST,/exhooks,,,yes,no,Add a server
+ExHook,DELETE,/exhooks/{name},name,,no,no,Delete the server
+ExHook,GET,/exhooks/{name},name,,no,no,Get the detail information of Exhook server
+ExHook,PUT,/exhooks/{name},name,,yes,no,Update the server
+ExHook,GET,/exhooks/{name}/hooks,name,,no,no,Get the hooks information of server
+ExHook,POST,/exhooks/{name}/move,name,,yes,no,"Move the server.<br/NOTE: The position should be ""front | rear | befor…"
+Gateway Authentication,DELETE,/gateways/{name}/authentication,name,,no,no,Delete gateway authenticator
+Gateway Authentication,GET,/gateways/{name}/authentication,name,,no,no,Get authenticator configuration
+Gateway Authentication,POST,/gateways/{name}/authentication,name,,yes,no,Create authenticator for gateway
+Gateway Authentication,PUT,/gateways/{name}/authentication,name,,yes,no,Update authenticator configuration
+Gateway Authentication,POST,/gateways/{name}/authentication/import_users,name,,yes,no,Import users
+Gateway Authentication,GET,/gateways/{name}/authentication/users,name,page|limit|like_user_id|is_superuser,no,no,List users for gateway authenticator
+Gateway Authentication,POST,/gateways/{name}/authentication/users,name,,yes,no,Add user for gateway authenticator
+Gateway Authentication,DELETE,/gateways/{name}/authentication/users/{uid},name|uid,,no,no,Delete user for gateway authenticator
+Gateway Authentication,GET,/gateways/{name}/authentication/users/{uid},name|uid,,no,no,Get user info for gateway authenticator
+Gateway Authentication,PUT,/gateways/{name}/authentication/users/{uid},name|uid,,yes,no,Update user info for gateway authenticator
+Gateway Authentication,POST,/gateways/{name}/listeners/{id}/authentication/import_users,name|id,,yes,no,Import users
+Gateway Clients,GET,/gateways/{name}/clients,name,node|clientid|username|ip_address|conn_state|proto_ver|clean_start|like_clientid|like_username|gte_created_at|lte_created_at|gte_connected_at|lte_connected_at|endpoint_name|like_endpoint_name|gte_lifetime|lte_lifetime|page|limit,no,no,List gateway's clients
+Gateway Clients,DELETE,/gateways/{name}/clients/{clientid},clientid|name,,no,no,Kick out client
+Gateway Clients,GET,/gateways/{name}/clients/{clientid},clientid|name,,no,no,Get client info
+Gateway Clients,GET,/gateways/{name}/clients/{clientid}/subscriptions,clientid|name,,no,no,List client's subscription
+Gateway Clients,POST,/gateways/{name}/clients/{clientid}/subscriptions,clientid|name,,yes,no,Add subscription for client
+Gateway Clients,DELETE,/gateways/{name}/clients/{clientid}/subscriptions/{topic},topic|clientid|name,,no,no,Delete client's subscription
+Gateway Listeners,GET,/gateways/{name}/listeners,name,,no,no,List all listeners
+Gateway Listeners,POST,/gateways/{name}/listeners,name,,yes,no,Add listener
+Gateway Listeners,DELETE,/gateways/{name}/listeners/{id},name|id,,no,no,Delete listener
+Gateway Listeners,GET,/gateways/{name}/listeners/{id},name|id,,no,no,Get listener config
+Gateway Listeners,PUT,/gateways/{name}/listeners/{id},name|id,,yes,no,Update listener config
+Gateway Listeners,DELETE,/gateways/{name}/listeners/{id}/authentication,name|id,,no,no,Delete the listener's authenticator
+Gateway Listeners,GET,/gateways/{name}/listeners/{id}/authentication,name|id,,no,no,Get the listener's authenticator
+Gateway Listeners,POST,/gateways/{name}/listeners/{id}/authentication,name|id,,yes,no,Create authenticator for listener
+Gateway Listeners,PUT,/gateways/{name}/listeners/{id}/authentication,name|id,,yes,no,Update config of authenticator for listener
+Gateway Listeners,GET,/gateways/{name}/listeners/{id}/authentication/users,name|id,page|limit,no,no,List authenticator's users
+Gateway Listeners,POST,/gateways/{name}/listeners/{id}/authentication/users,name|id,,yes,no,Add user for an authenticator
+Gateway Listeners,DELETE,/gateways/{name}/listeners/{id}/authentication/users/{uid},name|id|uid,,no,no,Delete user
+Gateway Listeners,GET,/gateways/{name}/listeners/{id}/authentication/users/{uid},name|id|uid,,no,no,Get user info
+Gateway Listeners,PUT,/gateways/{name}/listeners/{id}/authentication/users/{uid},name|id|uid,,yes,no,Update user info
+Gateways,GET,/gateways,,status,no,no,List all gateways
+Gateways,GET,/gateways/{name},name,,no,no,Get gateway
+Gateways,PUT,/gateways/{name},name,,yes,no,Load or update the gateway confs
+Gateways,PUT,/gateways/{name}/enable/{enable},name|enable,,no,no,Enable or disable gateway
+Listeners,GET,/listeners,,type,no,no,List all running node's listeners for the specified type.
+Listeners,POST,/listeners,,,yes,no,Create the specified listener on all nodes.
+Listeners,DELETE,/listeners/{id},,,no,no,Delete the specified listener on all nodes.
+Listeners,GET,/listeners/{id},,,no,no,List all running node's listeners for the specified id.
+Listeners,POST,/listeners/{id},,,yes,yes,Create the specified listener on all nodes.
+Listeners,PUT,/listeners/{id},,,yes,no,Update the specified listener on all nodes.
+Listeners,POST,/listeners/{id}/restart,,,no,no,Restart listeners on all nodes.
+Listeners,POST,/listeners/{id}/start,,,no,no,Start the listener on all nodes.
+Listeners,POST,/listeners/{id}/stop,,,no,no,Stop the listener on all nodes.
+Listeners,GET,/listeners_status,,,no,no,List all running node's listeners live status. group by listener type
+LwM2M Gateways,GET,/gateways/lwm2m/clients/{clientid}/lookup,clientid,path|action,no,no,List Client's Resources
+LwM2M Gateways,POST,/gateways/lwm2m/clients/{clientid}/observe,clientid,path|enable,no,no,Observe a Resource
+LwM2M Gateways,POST,/gateways/lwm2m/clients/{clientid}/read,clientid,path,no,no,Read Value from a Resource Path
+LwM2M Gateways,POST,/gateways/lwm2m/clients/{clientid}/write,clientid,path|type|value,no,no,Write a Value to Resource Path
+MQTT,GET,/mqtt/delayed,,,no,no,Get delayed status
+MQTT,PUT,/mqtt/delayed,,,yes,no,"Enable or disable delayed, set max delayed messages"
+MQTT,GET,/mqtt/delayed/messages,,,no,no,List delayed messages
+MQTT,DELETE,/mqtt/delayed/messages/{node}/{msgid},node|msgid,,no,no,Delete delayed message
+MQTT,GET,/mqtt/delayed/messages/{node}/{msgid},node|msgid,,no,no,View delayed message
+MQTT,DELETE,/mqtt/delayed/messages/{topic},topic,,no,no,Delete delayed message
+MQTT,GET,/mqtt/topic_metrics,,,no,no,List topic metrics
+MQTT,POST,/mqtt/topic_metrics,,,yes,no,Create topic metrics
+MQTT,PUT,/mqtt/topic_metrics,,,yes,no,Reset telemetry status
+MQTT,DELETE,/mqtt/topic_metrics/{topic},topic,,no,no,Delete topic metrics
+MQTT,GET,/mqtt/topic_metrics/{topic},topic,,no,no,Get topic metrics
+MQTT,GET,/mqtt/topic_rewrite,,,no,no,List all rewrite rules
+MQTT,PUT,/mqtt/topic_rewrite,,,yes,no,Update all rewrite rules
+Metrics,GET,/metrics,,aggregate|node,no,no,EMQX metrics
+Metrics,DELETE,/monitor,,,no,no,Clear monitor (statistics) data for the whole cluster.
+Metrics,GET,/monitor,,latest,no,no,List monitor (statistics) data for the whole cluster.
+Metrics,GET,/monitor/nodes/{node},node,latest,no,no,List the monitor (statistics) data on the specified node.
+Metrics,GET,/monitor_current,,,no,no,"Current monitor (statistics) data, e.g. number of connections and conn…"
+Metrics,GET,/monitor_current/nodes/{node},node,,no,no,"Node monitor (statistics) data, e.g. number of connections and connect…"
+Metrics,GET,/stats,,,no,no,EMQX stats
+Monitor,GET,/prometheus,,,no,no,Get Prometheus config info
+Monitor,PUT,/prometheus,,,yes,no,Update Prometheus config
+Monitor,GET,/prometheus/auth,,,no,no,"Get Prometheus Metrics for AuthN, AuthZ and Banned"
+Monitor,GET,/prometheus/data_integration,,,no,no,Get Prometheus Metrics for Data Integration
+Monitor,GET,/prometheus/stats,,,no,no,Get Prometheus Metrics
+Nodes,GET,/nodes,,,no,no,List EMQX nodes
+Nodes,GET,/nodes/{node},,,no,no,Get node info
+Nodes,GET,/nodes/{node}/metrics,,,no,no,Get node run-time counter metrics. Such as received or sent bytes or m…
+Nodes,GET,/nodes/{node}/stats,,,no,no,"Get node run-time stats. Such as the number of topics, connections, et…"
+Plugins,GET,/plugins,,,no,no,List all installed plugins
+Plugins,POST,/plugins/install,,,yes,no,Install a new plugin
+Plugins,DELETE,/plugins/{name},,,no,no,Delete a plugin
+Plugins,GET,/plugins/{name},,,no,no,Get a plugin description
+Plugins,GET,/plugins/{name}/config,,,no,no,Get plugin config
+Plugins,PUT,/plugins/{name}/config,,,yes,no,Update plugin config
+Plugins,POST,/plugins/{name}/move,,,yes,no,Move plugin within plugin hierarchy
+Plugins,GET,/plugins/{name}/schema,,,no,no,Get installed plugin's AVRO schema
+Plugins,PUT,/plugins/{name}/{action},action,,no,no,Trigger action on an installed plugin
+Publish,POST,/publish,,,yes,no,Publish a message
+Publish,POST,/publish/bulk,,,yes,no,Publish a batch of messages
+Relup,DELETE,/relup/package,,,no,no,Delete the installed hot upgrade package
+Relup,GET,/relup/package,,,no,no,Get the installed hot upgrade package
+Relup,POST,/relup/package/upload,,,yes,no,Upload a hot upgrade package
+Relup,GET,/relup/status,,,no,no,Get the hot upgrade status of all nodes
+Relup,GET,/relup/status/{node},,,no,no,Get the hot upgrade status of a specified node
+Relup,POST,/relup/upgrade,,,no,no,Upgrade all nodes
+Relup,POST,/relup/upgrade/{node},,,no,no,Upgrade a specified node
+Retainer,GET,/mqtt/retainer,,,no,no,View config
+Retainer,PUT,/mqtt/retainer,,,yes,no,Update retainer config.
+Retainer,DELETE,/mqtt/retainer/message/{topic},topic,,no,no,Delete matching messages.
+Retainer,GET,/mqtt/retainer/message/{topic},topic,,no,no,Lookup a message by a topic without wildcards.
+Retainer,DELETE,/mqtt/retainer/messages,,,no,no,Delete all retained messages
+Retainer,GET,/mqtt/retainer/messages,,topic|page|limit,no,no,List retained messages.
+Rules,GET,/rule_engine,,,no,no,Get rule engine configuration.
+Rules,PUT,/rule_engine,,,yes,no,Update rule engine configuration.
+Rules,GET,/rule_events,,,no,no,List rule events
+Rules,POST,/rule_test,,,yes,no,Test a rule
+Rules,GET,/rules,,enable|from|like_id|like_from|like_description|match_from|action|source,no,no,List rules
+Rules,POST,/rules,,,yes,no,Create a rule
+Rules,DELETE,/rules/{id},id,,no,no,Delete rule
+Rules,GET,/rules/{id},id,,no,no,Get rule
+Rules,PUT,/rules/{id},id,,yes,no,Update rule
+Rules,GET,/rules/{id}/metrics,id,,no,no,Get rule metrics
+Rules,PUT,/rules/{id}/metrics/reset,id,,no,no,Reset rule metrics
+Rules,POST,/rules/{id}/test,id,,yes,no,Apply a rule for testing
+Slow Subscriptions,DELETE,/slow_subscriptions,,,no,no,Clear current data and re count slow topic
+Slow Subscriptions,GET,/slow_subscriptions,,,no,no,View slow topics statistics record data
+Slow Subscriptions,GET,/slow_subscriptions/settings,,,no,no,View slow subs settings
+Slow Subscriptions,PUT,/slow_subscriptions/settings,,,yes,no,Update slow subs settings
+Sources,POST,/nodes/{node}/sources/{id}/{operation},node|id|operation,,no,no,Manually start a bridge on a given node
+Sources,GET,/source_types,,,no,no,List available source types
+Sources,GET,/sources,,,no,no,List sources
+Sources,POST,/sources,,,yes,no,Create source
+Sources,DELETE,/sources/{id},id,also_delete_dep_actions,no,no,Delete source
+Sources,GET,/sources/{id},id,,no,no,Get source
+Sources,PUT,/sources/{id},id,,yes,no,Update source
+Sources,PUT,/sources/{id}/enable/{enable},id|enable,,no,no,Enable or disable bridge
+Sources,GET,/sources/{id}/metrics,id,,no,no,Get source metrics
+Sources,PUT,/sources/{id}/metrics/reset,id,,no,no,Reset source metrics
+Sources,POST,/sources/{id}/{operation},id|operation,,no,no,Manually start a bridge
+Sources,POST,/sources_probe,,,yes,no,Test creating bridge
+Sources,GET,/sources_summary,,,no,no,Summarize sources
+Status,GET,/status,,format,no,no,Serves as a health check for the node.<br/Returns response to describe…
+Subscriptions,GET,/subscriptions,,node|clientid|qos|topic|match_topic|share_group|durable,no,no,List subscriptions
+Telemetry,GET,/telemetry/data,,,no,no,Get telemetry data
+Telemetry,GET,/telemetry/status,,,no,no,Get telemetry status
+Telemetry,PUT,/telemetry/status,,,yes,no,Enable or disable telemetry
+Topics,GET,/topics,,topic|node,no,no,Topics list
+Topics,GET,/topics/{topic},topic,,no,no,Lookup topic info by name
+Trace,DELETE,/trace,,,no,no,Clear all traces
+Trace,GET,/trace,,,no,no,List all trace
+Trace,POST,/trace,,,yes,no,Create new trace
+Trace,DELETE,/trace/{name},,,no,no,Delete specified trace
+Trace,GET,/trace/{name}/download,,,no,no,Download trace log by name
+Trace,GET,/trace/{name}/log,,,no,no,view trace log
+Trace,GET,/trace/{name}/log_detail,,,no,no,"get trace log file's metadata, such as size, last update time"
+Trace,PUT,/trace/{name}/stop,,,no,no,Stop trace by name
