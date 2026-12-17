@@ -1,14 +1,3 @@
----
-AIGC:
-    Label: "1"
-    ContentProducer: 001191440300708461136T1XGW3
-    ProduceID: ba16a4e94c0f62ebdb45e62a187523b1_dc78ab38f9c711f181d1525400cd780f
-    ReservedCode1: FKND6ovahNvRF291ZLBRsybeFcq/cH5rUDW3ynMTSXfoyu8+SiuFdydOqH2S07erc0PDYhFLF33j698PC7UfGckdG0bQFv+YqR49jM6Qwr9IgRkTFOZIwf537kjkhepCybOt6AucN40FJEBkWvmmgPYLJVp331nIjZRZfwgT/jAmj+Veye4FJB5dHYA=
-    ContentPropagator: 001191440300708461136T1XGW3
-    PropagateID: ba16a4e94c0f62ebdb45e62a187523b1_dc78ab38f9c711f181d1525400cd780f
-    ReservedCode2: FKND6ovahNvRF291ZLBRsybeFcq/cH5rUDW3ynMTSXfoyu8+SiuFdydOqH2S07erc0PDYhFLF33j698PC7UfGckdG0bQFv+YqR49jM6Qwr9IgRkTFOZIwf537kjkhepCybOt6AucN40FJEBkWvmmgPYLJVp331nIjZRZfwgT/jAmj+Veye4FJB5dHYA=
----
-
 # cnhuzige/php-emqx-client
 
 [![Packagist Version](https://img.shields.io/packagist/v/cnhuzige/php-emqx-client.svg)](https://packagist.org/packages/cnhuzige/php-emqx-client)

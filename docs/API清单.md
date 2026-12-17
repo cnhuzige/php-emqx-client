@@ -1,14 +1,3 @@
----
-AIGC:
-    Label: "1"
-    ContentProducer: 001191440300708461136T1XGW3
-    ProduceID: ba16a4e94c0f62ebdb45e62a187523b1_8403fa44f9c811f181d1525400cd780f
-    ReservedCode1: qj27Xmib2q9ig5DN9sNhrPcr34uWl9gRP2BA0zGx677GAFsJimu1q1+5LKjZg12zesxq8vxg36jmkwLL2A6782KH+RFYm81prw4yPPG98ySNE8+dO6fsjPRW43pya/cbX7ezCPzXBkJkawMPcaKrabBagjykjpqzjsM1yASwlxGruCYpXde6y26b2N0=
-    ContentPropagator: 001191440300708461136T1XGW3
-    PropagateID: ba16a4e94c0f62ebdb45e62a187523b1_8403fa44f9c811f181d1525400cd780f
-    ReservedCode2: qj27Xmib2q9ig5DN9sNhrPcr34uWl9gRP2BA0zGx677GAFsJimu1q1+5LKjZg12zesxq8vxg36jmkwLL2A6782KH+RFYm81prw4yPPG98ySNE8+dO6fsjPRW43pya/cbX7ezCPzXBkJkawMPcaKrabBagjykjpqzjsM1yASwlxGruCYpXde6y26b2N0=
----
-
 # EMQX REST API 全量接口清单
 
 > 来源：`http://127.0.0.1:18083/api-docs/swagger.json` 自动解析，非手工整理。  
