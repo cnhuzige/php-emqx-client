@@ -78,42 +78,39 @@ EMQX_PAGE_SIZE=1000
 
 ---
 
-## 3. app/service/EmqxService.php —— 进程内单例
+## 3. 直接使用单例 —— 不再需要 app/service/EmqxService.php 中间层
+
+包已内置进程内单例支持：首次调用 `instance()` 时传入配置构建客户端，后续调用返回同一实例，HTTP 连接池自动复用，业务代码可直接调用。
 
 ```php
-<?php
-
-namespace app\service;
-
 use Cnhuzige\Emqx\EmqxClient;
 
-/**
- * EMQX 客户端门面
- *
- * HTTP 客户端在常驻进程内复用，避免每个请求重复建连接池。
- */
-class EmqxService
-{
-    /** @var EmqxClient|null */
-    private static $client = null;
+// Webman 中读取配置目录下的 emqx.php 注入单例（仅初始化一次）
+$emqx = EmqxClient::instance((array)config('emqx'));
 
-    public static function client(): EmqxClient
-    {
-        if (self::$client === null) {
-            // config('emqx') 读取 config/emqx.php
-            self::$client = new EmqxClient((array)config('emqx'));
-        }
+// 后续任意位置直接复用同一实例
+$ids   = $emqx->clients()->ids();
+$count = count($ids);
 
-        return self::$client;
-    }
+// 通过 Config 从环境变量读取亦可
+// use Cnhuzige\Emqx\Config;
+// $emqx = EmqxClient::instance(Config::fromEnv());
 
-    /** 配置热更新后重建（改 config/emqx.php 也可直接 reload 进程） */
-    public static function reset(): void
-    {
-        self::$client = null;
-    }
+// 测试环境重置单例后重新创建新客户端
+EmqxClient::clearInstance();
+```
+
+若首次未传配置即调用会抛出 `\InvalidArgumentException`：
+
+```php
+try {
+    EmqxClient::instance();
+} catch (\InvalidArgumentException $e) {
+    echo $e->getMessage(); // 必须首次传入 base_url / api_key / secret_key
 }
 ```
+
+> **兼容性说明**：旧版封装的 `app/service/EmqxService` 仍可保留使用；新代码推荐直接用上面的静态工厂写法，代码更少且 API 完全兼容。
 
 ---
 
@@ -124,7 +121,7 @@ class EmqxService
 
 namespace app\controller;
 
-use app\service\EmqxService;
+use Cnhuzige\Emqx\EmqxClient;
 use support\Request;
 use support\Response;
 
@@ -133,7 +130,7 @@ class EmqxController
     /** 健康检查：入口是否可用、当前命中哪个节点 */
     public function health(Request $request): Response
     {
-        $emqx = EmqxService::client();
+        $emqx = EmqxClient::instance((array)config('emqx'));
 
         return json([
             'online'    => $emqx->ping(),
@@ -147,7 +144,7 @@ class EmqxController
     /** 集群总览：节点数、连接数、版本聚合 */
     public function overview(Request $request): Response
     {
-        return json(EmqxService::client()->cluster()->overview());
+        return json(EmqxClient::instance((array)config('emqx'))->cluster()->overview());
     }
 
     /** 全量 clientid（不落库，直接返数组） */
@@ -158,7 +155,7 @@ class EmqxController
             'connected' => $request->get('connected'),
         ], static fn($v) => $v !== null && $v !== '');
 
-        $ids = EmqxService::client()->clients()->ids($filters);
+        $ids = EmqxClient::instance((array)config('emqx'))->clients()->ids($filters);
 
         return json(['total' => count($ids), 'clientids' => $ids]);
     }
@@ -166,7 +163,7 @@ class EmqxController
     /** 单客户端详情 + 订阅 */
     public function client(Request $request, string $clientId): Response
     {
-        $emqx = EmqxService::client();
+        $emqx = EmqxClient::instance((array)config('emqx'));
         $info = $emqx->clients()->get($clientId);
 
         if ($info === null) {
@@ -190,7 +187,7 @@ class EmqxController
             return json(['code' => 400, 'msg' => 'topic 不能为空'], 400);
         }
 
-        $res = EmqxService::client()->publish()->message(
+        $res = EmqxClient::instance((array)config('emqx'))->publish()->message(
             $topic,
             $payload,
             (int)($data['qos'] ?? 0),
@@ -243,7 +240,7 @@ curl -X POST http://127.0.0.1:8787/api/emqx/publish \
 
 namespace app\process;
 
-use app\service\EmqxService;
+use Cnhuzige\Emqx\EmqxClient;
 use Workerman\Crontab\Crontab;
 
 /**
@@ -253,10 +250,10 @@ class EmqxCrontab
 {
     public function onWorkerStart(): void
     {
-        // 每 30 秒采集一次全量在线 clientid
+        // 每 30 秒采集一次全量在线 clientid，复用进程内单例实例
         new Crontab('*/30 * * * * *', static function () {
             try {
-                $emqx  = EmqxService::client();
+                $emqx = EmqxClient::instance((array)config('emqx'));
                 $ids   = $emqx->clients()->onlineIds();
                 echo sprintf(
                     "[%s] emqx online=%d entry=%s\n",

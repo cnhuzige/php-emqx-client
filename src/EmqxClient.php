@@ -47,6 +47,52 @@ class EmqxClient
     /** @var array<string, object> */
     private $apis = [];
 
+    /** @var self|null */
+    private static ?self $instance = null;
+
+    /**
+     * 进程内单例工厂方法（与原有 new 用法完全兼容）
+     *
+     * 首次调用时，若传入 $config 则按该配置构建完整客户端（含 HttpTransport），
+     * 之后所有调用均返回同一个实例，$config 参数被忽略。
+     * 若尚未初始化且未传入配置，抛出 \InvalidArgumentException。
+     *
+     * 示例：
+     *   // 初始化（仅第一次需要配置）
+     *   $emqx = EmqxClient::instance([
+     *       'base_url' => 'http://127.0.0.1:18083',
+     *       'api_key'  => 'k',
+     *       'secret_key' => 's',
+     *   ]);
+     *
+     *   // 后续业务代码直接使用同一实例即可
+     *   $emqx->clients()->ids();
+     *   $emqx->publish()->message('topic', 'hi');
+     */
+    public static function instance(?array $config = null): self
+    {
+        if (self::$instance === null && $config === null) {
+            throw new \InvalidArgumentException(
+                'EmqxClient::instance() must be called with configuration on the first invocation, e.g. EmqxClient::instance(["base_url" => "http://127.0.0.1:18083", "api_key" => "k", "secret_key" => "s"])'
+            );
+        }
+
+        if (self::$instance === null) {
+            self::$instance = new self($config);
+        }
+
+        return self::$instance;
+    }
+
+    /**
+     * 重置进程内单例（仅供测试环境使用）。
+     * 清空后再次调用 instance() 将重新创建新客户端。
+     */
+    public static function clearInstance(): void
+    {
+        self::$instance = null;
+    }
+
     public function __construct(?array $config = null, ?HttpTransport $transport = null)
     {
         $this->config    = $config instanceof Config ? $config : new Config($config ?: []);

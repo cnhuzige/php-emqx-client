@@ -72,6 +72,46 @@ $client = $emqx->clients()->get('868471086438227');
 $emqx->publish()->message('zhl/down/868471086438227', ['cmd' => 'reboot'], 0);
 ```
 
+### 进程内单例（常驻进程 / Webman / Workerman 推荐）
+
+无需封装中间服务类，直接使用静态工厂方法：
+
+```php
+use Cnhuzige\Emqx\EmqxClient;
+
+// 首次调用传入配置，构建客户端实例；后续参数会被忽略
+$emqx = EmqxClient::instance([
+    'base_url'   => 'http://127.0.0.1:18083',
+    'api_key'    => 'your_api_key',
+    'secret_key' => 'your_secret_key',
+]);
+
+// 后续请求复用同一实例
+$ids   = $emqx->clients()->ids();
+$count = count($ids);
+
+// Webman 等框架中可直接读取配置文件注入
+use Cnhuzige\Emqx\Config;
+$emqx = EmqxClient::instance(Config::fromEnv());
+// 或在 config/emqx.php 返回数组时：EmqxClient::instance((array)config('emqx'))
+```
+
+测试环境重置单例：
+
+```php
+EmqxClient::clearInstance(); // 清空后再次调用 instance() 将重新创建新客户端
+```
+
+若首次未传配置即调用会抛出 `\InvalidArgumentException`：
+
+```php
+try {
+    EmqxClient::instance();
+} catch (\InvalidArgumentException $e) {
+    echo $e->getMessage(); // 必须首次传入 base_url/api_key/secret_key
+}
+```
+
 ## 集群支持
 
 EMQX 集群的 REST API 本身即集群视图（`/api/v5/clients`、`/api/v5/nodes` 返回的是全集群数据），
@@ -249,6 +289,24 @@ $emqx = new EmqxClient(Config::fromEnv());
 **https://github.com/cnhuzige/php-emqx-client/blob/main/docs/webman.md**
 
 核心思路：所有 EMQX 参数集中在 `config/emqx.php`，业务代码不出现地址与密钥。
+
+### 直接单例（v1.1.0+ 推荐）
+
+包内置 `EmqxClient::instance()` / `clearInstance()`，无需再写 `app/service/EmqxService` 中间层：
+
+```php
+use Cnhuzige\Emqx\EmqxClient;
+
+// Webman 中读取配置目录下的 emqx.php 注入单例（仅初始化一次）
+$emqx = EmqxClient::instance((array)config('emqx'));
+
+// 测试环境重置后重新创建新客户端
+// EmqxClient::clearInstance();
+```
+
+详见 [docs/webman.md](../docs/webman.md)。以下为传统注册方式（同样可用，API 完全兼容）：
+
+---
 
 **1. `config/emqx.php`**
 
