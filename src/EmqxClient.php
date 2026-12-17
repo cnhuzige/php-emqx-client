@@ -3,6 +3,7 @@
 namespace Cnhuzige\Emqx;
 
 use Cnhuzige\Emqx\Api\Alarms;
+use Cnhuzige\Emqx\Api\Cluster;
 use Cnhuzige\Emqx\Api\Definitions;
 use Cnhuzige\Emqx\Api\Banned;
 use Cnhuzige\Emqx\Api\Clients;
@@ -15,14 +16,24 @@ use Cnhuzige\Emqx\Transport\HttpTransport;
 /**
  * EMQX 5.x REST API 客户端（统一入口）
  *
- * 用法：
+ * 单节点：
  *   $emqx = new EmqxClient(['base_url' => 'http://127.0.0.1:18083', 'api_key' => 'k', 'secret_key' => 's']);
  *
- *   $emqx->clients()->all();                 // 全量客户端数组
+ * 集群（多入口，失败自动切换）：
+ *   $emqx = new EmqxClient([
+ *       'base_urls' => ['http://192.168.100.71:18083', 'http://192.168.100.72:18083', 'http://192.168.100.73:18083'],
+ *       'strategy'  => 'failover',   // failover | round_robin | random
+ *       'api_key'   => 'k',
+ *       'secret_key'=> 's',
+ *   ]);
+ *
+ *   $emqx->clients()->all();                 // 全量客户端数组（集群视图）
  *   $emqx->clients()->ids();                 // 全量 clientid 数组
  *   $emqx->clients()->get('868471086438227');// 单个客户端详情，不存在返回 null
  *   $emqx->publish()->message('a/b', 'hi');  // 发布消息
  *   $emqx->nodes()->all();                   // 节点列表
+ *   $emqx->cluster()->overview();            // 集群总览（节点/连接/版本聚合）
+ *   $emqx->cluster()->health();              // 各入口可用性与耗时
  *   $emqx->stats()->overview();              // 总览
  */
 class EmqxClient
@@ -50,6 +61,24 @@ class EmqxClient
     public function getTransport(): HttpTransport
     {
         return $this->transport;
+    }
+
+    /** 是否集群模式（配置了多个入口） */
+    public function isCluster(): bool
+    {
+        return $this->transport->getPool()->isCluster();
+    }
+
+    /** 最近一次请求实际命中的入口 */
+    public function lastNode(): string
+    {
+        return $this->transport->lastNode();
+    }
+
+    /** 集群管理与聚合 */
+    public function cluster(): Cluster
+    {
+        return $this->api(Cluster::class);
     }
 
     /** 客户端相关 */
@@ -125,11 +154,28 @@ class EmqxClient
         return Definitions::groupCount();
     }
 
-    /** 健康检查：/api/v5/status 返回 ok */
+    /**
+     * 健康检查
+     *
+     * /api/v5/status 在 EMQX 中返回纯文本（emqx is running），非 JSON 时以 2xx 视为在线。
+     * 集群模式下会自动切换入口。
+     */
     public function ping(): bool
     {
-        $resp = $this->transport->request('GET', 'api/v5/status');
-        return is_array($resp) && isset($resp['status']) && $resp['status'] === 'ok';
+        try {
+            $resp = $this->transport->request('GET', 'api/v5/status');
+        } catch (\Throwable $e) {
+            return false;
+        }
+
+        if (!is_array($resp)) {
+            return true;
+        }
+        if (isset($resp['status'])) {
+            return in_array((string)$resp['status'], ['ok', 'running'], true);
+        }
+
+        return true;
     }
 
     /**

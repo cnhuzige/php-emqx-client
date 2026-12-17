@@ -1,8 +1,15 @@
 {
     "name": "cnhuzige/php-emqx-client",
-    "description": "EMQX 5.x REST API client for PHP: clients, subscriptions, publish, nodes, stats, alarms, bans",
+    "description": "EMQX 5.x REST API client for PHP: clients, subscriptions, publish, nodes, stats, alarms, bans, cluster with multi-entry failover",
     "type": "library",
-    "keywords": ["emqx", "mqtt", "iot", "rest-api", "client"],
+    "keywords": [
+        "emqx",
+        "mqtt",
+        "iot",
+        "rest-api",
+        "client",
+        "cluster"
+    ],
     "license": "MIT",
     "homepage": "https://github.com/cnhuzige/php-emqx-client",
     "authors": [

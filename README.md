@@ -72,6 +72,81 @@ $client = $emqx->clients()->get('868471086438227');
 $emqx->publish()->message('zhl/down/868471086438227', ['cmd' => 'reboot'], 0);
 ```
 
+## 集群支持
+
+EMQX 集群的 REST API 本身即集群视图（`/api/v5/clients`、`/api/v5/nodes` 返回的是全集群数据），
+本包的集群支持解决的是**多入口的可用性与分流**，外加集群级聚合与探测。
+
+### 多入口配置
+
+```php
+$emqx = new EmqxClient([
+    'base_urls' => [
+        'http://192.168.100.71:18083',
+        'http://192.168.100.72:18083',
+        'http://192.168.100.73:18083',
+    ],
+    'strategy'         => 'failover', // failover | round_robin | random
+    'node_cooldown'    => 30,         // 入口失败后的冷却秒数
+    'cross_node_retry' => true,       // 是否允许跨节点切换重试
+    'api_key'          => 'your_api_key',
+    'secret_key'       => 'your_secret_key',
+]);
+```
+
+单入口仍用 `base_url`，两者互不影响；配置了 `base_urls` 时不再注入默认 `127.0.0.1`。
+
+### 入口选择策略
+
+| 策略 | 行为 | 适用场景 |
+| --- | --- | --- |
+| `failover`（默认） | 固定优先第一台，失败后顺延下一台 | 主备入口，出口地址稳定 |
+| `round_robin` | 每次请求轮转下一个入口 | 分散 Dashboard 压力 |
+| `random` | 随机入口 | 简单负载分散 |
+
+### 故障切换规则
+
+- 连接失败（拒绝连接 / connect timeout）：自动切换下一入口，失败入口进入 `node_cooldown` 秒冷却
+- GET 请求遇 5xx：视为该入口异常，切换下一入口；写操作（POST/PUT/DELETE/PATCH）不跨节点重放，避免重复写入
+- 所有入口都在冷却时仍会强制尝试，保证不断服
+- `$emqx->lastNode()` 返回本次实际命中的入口地址
+
+### 集群聚合与探测
+
+```php
+// 集群总览：节点数、状态分布、连接数汇总、版本一致性
+$overview = $emqx->cluster()->overview();
+// ['node_count'=>3, 'running_count'=>3, 'all_running'=>true,
+//  'status_count'=>['running'=>3], 'totals'=>['connections'=>1167, ...],
+//  'versions'=>['5.8.8'], 'editions'=>['Opensource'], 'nodes'=>[...],
+//  'fetched_from'=>'http://192.168.100.71:18083', 'strategy'=>'failover', 'entry_count'=>3]
+
+// 各入口健康探测（真实请求 /api/v5/nodes，含耗时）
+$health = $emqx->cluster()->health();
+// ['entries'=>['http://192.168.100.71:18083'=>['ok'=>true,'latency_ms'=>12,'node_count'=>3], ...],
+//  'healthy'=>3, 'total'=>3, 'last_node'=>'http://192.168.100.71:18083']
+
+// 各节点客户端分布
+$dist = $emqx->cluster()->clientDistribution();   // ['emqx@192.168.100.71'=>324, ...]
+
+// 逐节点统计 / 指标（单节点失败不阻断其余节点）
+$nodeStats   = $emqx->cluster()->allNodeStats();
+$nodeMetrics = $emqx->cluster()->allNodeMetrics();
+
+// 对每个入口执行同一请求，返回逐入口结果
+$perEntry = $emqx->cluster()->broadcast('GET', 'api/v5/stats');
+
+// 集群管理接口
+$emqx->cluster()->info();               // GET    /cluster
+$emqx->cluster()->topology();           // GET    /cluster/topology
+$emqx->cluster()->invitation();         // GET    /cluster/invitation
+$emqx->cluster()->forceLeave($node);    // DELETE /cluster/{node}/force_leave
+$emqx->cluster()->invite($node, $body); // PUT    /cluster/{node}/invite
+$emqx->cluster()->inviteAsync($node);   // PUT    /cluster/{node}/invite_async
+```
+
+`overview()` 只在节点信息真实包含对应字段时累加（`connections`、`live_connections`、`cluster_sessions`、`client_count`、`session_count`、`subscriptions`），不做字段猜测；EMQX 版本间字段差异以 `nodes` 明细为准。
+
 ## 接口一览
 
 ### clients() —— `/api/v5/clients`
@@ -110,6 +185,13 @@ $emqx->publish()->message('zhl/down/868471086438227', ['cmd' => 'reboot'], 0);
 | --- | --- |
 | `message($topic, $payload, $qos = 0, $retain = false, $clientId = null, $encoding = 'plain')` | 发布单条，数组 payload 自动 JSON 编码 |
 | `bulk(array $messages)` | 批量发布 |
+
+### cluster() —— `/api/v5/cluster` `/api/v5/nodes`
+
+集群管理：`info()`、`topology()`、`invitation()`、`forceLeave($node)`、`invite($node, $body)`、`inviteAsync($node)`
+
+集群聚合与探测：`overview()`、`health()`、`clientDistribution()`、`allNodeStats()`、`allNodeMetrics()`、
+`broadcast($method, $path, $query, $body)`、`entries()`、`poolStatus()`、`nodes()`、`nodeStats($node)`、`nodeMetrics($node)`、`nodeMonitor($node)`
 
 ### nodes() —— `/api/v5/nodes`
 
@@ -159,7 +241,7 @@ use Cnhuzige\Emqx\EmqxClient;
 $emqx = new EmqxClient(Config::fromEnv());
 ```
 
-支持：`EMQX_BASE_URL`、`EMQX_API_KEY`、`EMQX_SECRET_KEY`、`EMQX_TIMEOUT`、`EMQX_RETRY`
+支持：`EMQX_BASE_URL`、`EMQX_BASE_URLS`（逗号分隔多入口，优先于 `EMQX_BASE_URL`）、`EMQX_API_KEY`、`EMQX_SECRET_KEY`、`EMQX_TIMEOUT`、`EMQX_RETRY`、`EMQX_CLUSTER_STRATEGY`、`EMQX_NODE_COOLDOWN`
 
 ## Webman 集成
 
@@ -279,6 +361,7 @@ emqx-client/
 │   │   ├── Subscriptions.php
 │   │   ├── Publish.php
 │   │   ├── Nodes.php
+│   │   ├── Cluster.php                # 集群管理 + 集群聚合
 │   │   ├── Stats.php
 │   │   ├── Alarms.php
 │   │   └── Banned.php
@@ -289,7 +372,8 @@ emqx-client/
 │   ├── Integration/Laravel/
 │   │   └── EmqxServiceProvider.php
 │   └── Transport/
-│       └── HttpTransport.php          # 鉴权 + 重试 + 错误映射
+│       ├── HttpTransport.php          # 鉴权 + 重试 + 错误映射 + 多入口切换
+│       └── NodePool.php               # 入口节点池（策略/冷却）
 └── README.md
 ```
 
@@ -299,5 +383,6 @@ emqx-client/
 - 列表接口统一按 `meta.hasnext` 自动翻页，带 `maxPages` 保护（默认 1000 页）
 - `all()/ids()` 返回内存数组，不写文件；需要持久化由业务层自行处理
 - 客户端为无状态对象，API 分组实例按需创建并缓存于客户端内部
+- 集群模式仅影响请求走哪个入口，业务接口返回的仍是 EMQX 集群级数据，无需业务层再手工合并节点结果
 - `Definitions.php` 与 `docs/` 由 swagger 自动生成，升级 EMQX 后重新生成即可对齐
 *（内容由AI生成，仅供参考）*
