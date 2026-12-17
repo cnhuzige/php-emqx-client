@@ -78,39 +78,66 @@ EMQX_PAGE_SIZE=1000
 
 ---
 
-## 3. 直接使用单例 —— 不再需要 app/service/EmqxService.php 中间层
+## 3. 进程内单例 —— 配置就位后直接调用 EmqxClient::instance()
 
-包已内置进程内单例支持：首次调用 `instance()` 时传入配置构建客户端，后续调用返回同一实例，HTTP 连接池自动复用，业务代码可直接调用。
+包已内置进程内单例：首次调用创建一个客户端，后续调用返回同一实例，HTTP 连接池自动复用。
+
+配置已经集中在 `config/emqx.php`，业务代码不需要再传配置：
 
 ```php
 use Cnhuzige\Emqx\EmqxClient;
 
-// Webman 中读取配置目录下的 emqx.php 注入单例（仅初始化一次）
-$emqx = EmqxClient::instance((array)config('emqx'));
+// 自动读取 config('emqx')
+$emqx = EmqxClient::instance();
 
 // 后续任意位置直接复用同一实例
 $ids   = $emqx->clients()->ids();
 $count = count($ids);
 
-// 通过 Config 从环境变量读取亦可
-// use Cnhuzige\Emqx\Config;
-// $emqx = EmqxClient::instance(Config::fromEnv());
-
 // 测试环境重置单例后重新创建新客户端
 EmqxClient::clearInstance();
 ```
 
-若首次未传配置即调用会抛出 `\InvalidArgumentException`：
+`instance()` 未传参时的配置解析优先级：
+
+| 优先级 | 来源 | 典型场景 |
+| --- | --- | --- |
+| 1 | `EmqxClient::configure($config)` | 在 `config/bootstrap.php` 中注册全局配置 |
+| 2 | `config('emqx')` | Webman / Laravel 的配置文件（本教程推荐） |
+| 3 | `Config::fromEnv()` | 只配了 `.env`，没有配置文件 |
+
+需要显式指定时直接传参，优先级最高：
+
+```php
+$emqx = EmqxClient::instance([
+    'base_url'   => 'http://127.0.0.1:18083',
+    'api_key'    => getenv('EMQX_API_KEY'),
+    'secret_key' => getenv('EMQX_SECRET_KEY'),
+]);
+```
+
+`config/emqx.php` 与 `.env` 都没给出 `api_key` / `secret_key` 时抛 `\RuntimeException`，不会用空凭证发起请求：
 
 ```php
 try {
-    EmqxClient::instance();
-} catch (\InvalidArgumentException $e) {
-    echo $e->getMessage(); // 必须首次传入 base_url / api_key / secret_key
+    $emqx = EmqxClient::instance();
+} catch (\RuntimeException $e) {
+    echo $e->getMessage(); // 提示 configure() / config('emqx') / 环境变量 三种途径
 }
 ```
 
-> **兼容性说明**：旧版封装的 `app/service/EmqxService` 仍可保留使用；新代码推荐直接用上面的静态工厂写法，代码更少且 API 完全兼容。
+配置不放在 config 目录时，也可以在启动文件里注册：
+
+```php
+// config/bootstrap.php
+use Cnhuzige\Emqx\EmqxClient;
+
+EmqxClient::configure([
+    'base_urls'  => ['http://192.168.100.71:18083', 'http://192.168.100.72:18083'],
+    'api_key'    => getenv('EMQX_API_KEY'),
+    'secret_key' => getenv('EMQX_SECRET_KEY'),
+]);
+```
 
 ---
 
@@ -130,7 +157,7 @@ class EmqxController
     /** 健康检查：入口是否可用、当前命中哪个节点 */
     public function health(Request $request): Response
     {
-        $emqx = EmqxClient::instance((array)config('emqx'));
+        $emqx = EmqxClient::instance();
 
         return json([
             'online'    => $emqx->ping(),
@@ -144,7 +171,7 @@ class EmqxController
     /** 集群总览：节点数、连接数、版本聚合 */
     public function overview(Request $request): Response
     {
-        return json(EmqxClient::instance((array)config('emqx'))->cluster()->overview());
+        return json(EmqxClient::instance()->cluster()->overview());
     }
 
     /** 全量 clientid（不落库，直接返数组） */
@@ -155,7 +182,7 @@ class EmqxController
             'connected' => $request->get('connected'),
         ], static fn($v) => $v !== null && $v !== '');
 
-        $ids = EmqxClient::instance((array)config('emqx'))->clients()->ids($filters);
+        $ids = EmqxClient::instance()->clients()->ids($filters);
 
         return json(['total' => count($ids), 'clientids' => $ids]);
     }
@@ -163,7 +190,7 @@ class EmqxController
     /** 单客户端详情 + 订阅 */
     public function client(Request $request, string $clientId): Response
     {
-        $emqx = EmqxClient::instance((array)config('emqx'));
+        $emqx = EmqxClient::instance();
         $info = $emqx->clients()->get($clientId);
 
         if ($info === null) {
@@ -187,7 +214,7 @@ class EmqxController
             return json(['code' => 400, 'msg' => 'topic 不能为空'], 400);
         }
 
-        $res = EmqxClient::instance((array)config('emqx'))->publish()->message(
+        $res = EmqxClient::instance()->publish()->message(
             $topic,
             $payload,
             (int)($data['qos'] ?? 0),
@@ -253,7 +280,7 @@ class EmqxCrontab
         // 每 30 秒采集一次全量在线 clientid，复用进程内单例实例
         new Crontab('*/30 * * * * *', static function () {
             try {
-                $emqx = EmqxClient::instance((array)config('emqx'));
+                $emqx = EmqxClient::instance();
                 $ids   = $emqx->clients()->onlineIds();
                 echo sprintf(
                     "[%s] emqx online=%d entry=%s\n",

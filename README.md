@@ -74,12 +74,12 @@ $emqx->publish()->message('zhl/down/868471086438227', ['cmd' => 'reboot'], 0);
 
 ### 进程内单例（常驻进程 / Webman / Workerman 推荐）
 
-无需封装中间服务类，直接使用静态工厂方法：
+常驻进程里用静态工厂方法复用同一个客户端实例，HTTP 连接池随之复用：
 
 ```php
 use Cnhuzige\Emqx\EmqxClient;
 
-// 首次调用传入配置，构建客户端实例；后续参数会被忽略
+// 首次调用传入配置，构建客户端实例；后续调用忽略参数并返回同一实例
 $emqx = EmqxClient::instance([
     'base_url'   => 'http://127.0.0.1:18083',
     'api_key'    => 'your_api_key',
@@ -89,27 +89,75 @@ $emqx = EmqxClient::instance([
 // 后续请求复用同一实例
 $ids   = $emqx->clients()->ids();
 $count = count($ids);
-
-// Webman 等框架中可直接读取配置文件注入
-use Cnhuzige\Emqx\Config;
-$emqx = EmqxClient::instance(Config::fromEnv());
-// 或在 config/emqx.php 返回数组时：EmqxClient::instance((array)config('emqx'))
 ```
 
-测试环境重置单例：
+#### 自动初始化：`EmqxClient::instance()` 不带参数
+
+单例尚未创建且调用未传参时，`instance()` 按下列优先级自动解析配置，业务代码无需关心配置从哪来：
+
+| 优先级 | 来源 | 说明 |
+| --- | --- | --- |
+| 1 | `EmqxClient::configure($config)` | 启动阶段注册的全局配置，数组或 `Config` 实例 |
+| 2 | `config('emqx')` | 存在 `config()` 辅助函数时读取（Webman / Laravel 通用） |
+| 3 | `Config::fromEnv()` | 回落到环境变量 `EMQX_API_KEY` / `EMQX_SECRET_KEY` / `EMQX_BASE_URL(S)` |
+
+显式传参 `EmqxClient::instance($config)` 优先级最高，命中后不再走上面的自动解析。
+
+**方式一：`.env`（密钥不进代码库）**
+
+```ini
+EMQX_BASE_URLS=http://10.0.0.1:18083,http://10.0.0.2:18083
+EMQX_API_KEY=your_api_key
+EMQX_SECRET_KEY=your_secret_key
+```
 
 ```php
-EmqxClient::clearInstance(); // 清空后再次调用 instance() 将重新创建新客户端
+$emqx = EmqxClient::instance(); // 自动读取环境变量
 ```
 
-若首次未传配置即调用会抛出 `\InvalidArgumentException`：
+**方式二：`config/emqx.php`（Webman / Laravel）**
+
+```php
+// config/emqx.php 返回配置数组
+return [
+    'base_url'   => 'http://127.0.0.1:18083',
+    'api_key'    => env('EMQX_API_KEY'),
+    'secret_key' => env('EMQX_SECRET_KEY'),
+];
+```
+
+```php
+$emqx = EmqxClient::instance(); // 自动读取 config('emqx')
+```
+
+**方式三：`configure()` 注册全局配置**
+
+```php
+// 进程启动阶段（如 config/bootstrap.php）执行一次
+EmqxClient::configure([
+    'base_url'   => 'http://127.0.0.1:18083',
+    'api_key'    => 'your_api_key',
+    'secret_key' => 'your_secret_key',
+]);
+
+// 业务代码直接取单例
+$emqx = EmqxClient::instance();
+```
+
+自动解析出的 `api_key` 或 `secret_key` 为空时抛 `\RuntimeException` 并提示三种配置途径，不会用空凭证构造客户端：
 
 ```php
 try {
-    EmqxClient::instance();
-} catch (\InvalidArgumentException $e) {
-    echo $e->getMessage(); // 必须首次传入 base_url/api_key/secret_key
+    $emqx = EmqxClient::instance();
+} catch (\RuntimeException $e) {
+    echo $e->getMessage(); // configure() / config('emqx') / 环境变量
 }
+```
+
+测试环境重置单例（`configure()` 注册的配置会保留）：
+
+```php
+EmqxClient::clearInstance(); // 清空后再次调用 instance() 将重新创建新客户端
 ```
 
 ## 集群支持
@@ -261,6 +309,8 @@ $ret = $emqx->request('GET', 'api/v5/listeners', ['limit' => 100]);
 | `Exception\AuthenticationException` | HTTP 401/403，如 `BAD_API_KEY_OR_SECRET` |
 | `Exception\NotFoundException` | HTTP 404，如 `CLIENTID_NOT_FOUND` |
 
+配置相关还会抛两个原生异常：`\RuntimeException`（`instance()` 自动解析后仍无可用 `api_key` / `secret_key`）、`\InvalidArgumentException`（`configure()` 或构造函数收到的配置类型不合法）。
+
 ```php
 use Cnhuzige\Emqx\Exception\AuthenticationException;
 use Cnhuzige\Emqx\Exception\NotFoundException;
@@ -275,9 +325,13 @@ try {
 ## 环境变量方式配置
 
 ```php
-$emqx = new EmqxClient(null); // 或
 use Cnhuzige\Emqx\Config;
 use Cnhuzige\Emqx\EmqxClient;
+
+// 单例自动初始化：未显式配置时回落到环境变量
+$emqx = EmqxClient::instance();
+
+// 显式用环境变量构造（不走单例）
 $emqx = new EmqxClient(Config::fromEnv());
 ```
 
@@ -290,21 +344,21 @@ $emqx = new EmqxClient(Config::fromEnv());
 
 核心思路：所有 EMQX 参数集中在 `config/emqx.php`，业务代码不出现地址与密钥。
 
-### 直接单例（v1.1.0+ 推荐）
+### 进程内单例（推荐）
 
-包内置 `EmqxClient::instance()` / `clearInstance()`，无需再写 `app/service/EmqxService` 中间层：
+包内置 `EmqxClient::instance()` / `clearInstance()`，配置集中放在 `config/emqx.php`，业务代码只调单例：
 
 ```php
 use Cnhuzige\Emqx\EmqxClient;
 
-// Webman 中读取配置目录下的 emqx.php 注入单例（仅初始化一次）
-$emqx = EmqxClient::instance((array)config('emqx'));
+// 自动读取 config('emqx')，无需手动传配置
+$emqx = EmqxClient::instance();
 
 // 测试环境重置后重新创建新客户端
 // EmqxClient::clearInstance();
 ```
 
-详见 [docs/webman.md](../docs/webman.md)。以下为传统注册方式（同样可用，API 完全兼容）：
+详见 [docs/webman.md](../docs/webman.md)。另一种做法是把客户端注册到容器：
 
 ---
 
