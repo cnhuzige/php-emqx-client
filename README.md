@@ -11,6 +11,11 @@ AIGC:
 
 # cnhuzige/php-emqx-client
 
+[![Packagist Version](https://img.shields.io/packagist/v/cnhuzige/php-emqx-client.svg)](https://packagist.org/packages/cnhuzige/php-emqx-client)
+[![Packagist Downloads](https://img.shields.io/packagist/dt/cnhuzige/php-emqx-client.svg)](https://packagist.org/packages/cnhuzige/php-emqx-client)
+[![PHP Version](https://img.shields.io/packagist/php-v/cnhuzige/php-emqx-client.svg)](https://packagist.org/packages/cnhuzige/php-emqx-client)
+[![License](https://img.shields.io/github/license/cnhuzige/php-emqx-client.svg)](https://github.com/cnhuzige/php-emqx-client/blob/main/LICENSE)
+
 EMQX 5.x REST API 的 PHP 客户端库。标准 Composer 包结构，PSR-4 自动加载，可直接 `composer require` 安装到任意 PHP 项目（Webman / Laravel / 原生 PHP 均可）。
 
 ## 环境要求
@@ -23,7 +28,19 @@ EMQX 5.x REST API 的 PHP 客户端库。标准 Composer 包结构，PSR-4 自�
 
 ## 安装
 
-本地路径安装（未发布到 Packagist 时）：
+```bash
+composer require cnhuzige/php-emqx-client
+```
+
+包已发布到 Packagist：[cnhuzige/php-emqx-client](https://packagist.org/packages/cnhuzige/php-emqx-client)。
+
+使用开发分支（仓库尚无正式 tag 时）：
+
+```bash
+composer require cnhuzige/php-emqx-client:dev-main
+```
+
+本地路径安装（改包调试时）：
 
 ```json
 {
@@ -35,12 +52,6 @@ EMQX 5.x REST API 的 PHP 客户端库。标准 Composer 包结构，PSR-4 自�
     }
 }
 ```
-
-```bash
-composer require cnhuzige/php-emqx-client
-```
-
-发布到 Packagist 后直接 `composer require cnhuzige/php-emqx-client` 即可。
 
 ## 快速开始
 
