@@ -245,11 +245,45 @@ $emqx = new EmqxClient(Config::fromEnv());
 
 ## Webman 集成
 
-本包不提供全局静态单例，推荐在容器里注册（`config/container.php`）：
+完整教程（配置 → 控制器 → 路由 → 定时任务 → 方法速查）：
+**https://github.com/cnhuzige/php-emqx-client/blob/main/docs/webman.md**
+
+核心思路：所有 EMQX 参数集中在 `config/emqx.php`，业务代码不出现地址与密钥。
+
+**1. `config/emqx.php`**
+
+```php
+<?php
+$urls = getenv('EMQX_BASE_URLS') ?: '';
+$urls = array_values(array_filter(array_map('trim', preg_split('/[\s,;]+/', $urls, -1, PREG_SPLIT_NO_EMPTY))));
+
+return [
+    'base_urls'        => $urls,                                        // 留空则退化为 base_url 单入口
+    'base_url'         => getenv('EMQX_BASE_URL') ?: 'http://127.0.0.1:18083',
+    'api_key'          => getenv('EMQX_API_KEY') ?: '',
+    'secret_key'       => getenv('EMQX_SECRET_KEY') ?: '',
+    'strategy'         => getenv('EMQX_CLUSTER_STRATEGY') ?: 'failover', // failover | round_robin | random
+    'node_cooldown'    => (int)(getenv('EMQX_NODE_COOLDOWN') ?: 30),
+    'cross_node_retry' => true,
+    'timeout'          => 30,
+    'connect_timeout'  => 10,
+    'retry'            => 1,
+    'page_size'        => 1000,                                          // all()/ids() 自动翻页
+];
+```
+
+`.env`：
+
+```ini
+EMQX_BASE_URLS=http://10.0.0.1:18083,http://10.0.0.2:18083,http://10.0.0.3:18083
+EMQX_API_KEY=your_api_key
+EMQX_SECRET_KEY=your_secret_key
+```
+
+**2. 容器注册（`config/container.php`）**
 
 ```php
 use Cnhuzige\Emqx\EmqxClient;
-use Webman\Container;
 
 return [
     EmqxClient::class => function () {
@@ -258,19 +292,45 @@ return [
 ];
 ```
 
-定时采集任务（`workerman/crontab`）：
+**3. 控制器里直接取用**
+
+```php
+use Cnhuzige\Emqx\EmqxClient;
+use support\Request;
+use support\Response;
+
+public function index(Request $request): Response
+{
+    /** @var EmqxClient $emqx */
+    $emqx = container(EmqxClient::class);
+
+    return json([
+        'online'    => $emqx->ping(),
+        'cluster'   => $emqx->isCluster(),
+        'last_node' => $emqx->lastNode(),
+        'overview'  => $emqx->cluster()->overview(),
+        'clientids' => $emqx->clients()->ids(['username' => 'lamp']),
+    ]);
+}
+```
+
+**4. 定时采集（`workerman/crontab`，6 位含秒）**
 
 ```php
 use Workerman\Crontab\Crontab;
 use Cnhuzige\Emqx\EmqxClient;
 
-new Crontab('0 */5 * * * *', function () {
+// 常驻定时进程内，count 必须为 1，避免多进程重复采集
+new Crontab('*/30 * * * * *', function () {
     /** @var EmqxClient $emqx */
     $emqx = container(EmqxClient::class);
     $ids  = $emqx->clients()->onlineIds();
-    // $ids 直接在内存中使用，不落文件
+    // $ids 直接在内存使用，不落文件
 });
 ```
+
+> 多入口时写操作（POST/PUT/DELETE/PATCH）不会跨节点重放，只有 GET 会切换重试；
+> 401/403 直接抛 `AuthenticationException`，不靠切入口掩盖凭证问题。
 
 ## Laravel 集成
 
@@ -349,6 +409,7 @@ emqx-client/
 ├── composer.json
 ├── config/emqx.php                    # 可发布的示例配置
 ├── docs/
+│   ├── webman.md                      # Webman 集成教程（配置/控制器/路由/定时任务）
 │   ├── API清单.md                      # 293 个接口完整清单
 │   └── api_endpoints.csv              # 同数据 CSV
 ├── src/
@@ -385,4 +446,3 @@ emqx-client/
 - 客户端为无状态对象，API 分组实例按需创建并缓存于客户端内部
 - 集群模式仅影响请求走哪个入口，业务接口返回的仍是 EMQX 集群级数据，无需业务层再手工合并节点结果
 - `Definitions.php` 与 `docs/` 由 swagger 自动生成，升级 EMQX 后重新生成即可对齐
-*（内容由AI生成，仅供参考）*
