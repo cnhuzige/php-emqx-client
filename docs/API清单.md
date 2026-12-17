@@ -630,22 +630,24 @@ MQTT 订阅/主题（13 个接口）
 
 ## 调用方式
 
-本包未逐一封装上述接口，任选一种调用：
+本包未逐一封装上述接口，任选一种调用（静态直调，首次调用自动初始化单例）：
 
 ```php
 use Cnhuzige\Emqx\EmqxClient;
 
-$emqx = EmqxClient::instance(['base_url' => 'http://127.0.0.1:18083', 'api_key' => 'k', 'secret_key' => 's']);
+EmqxClient::configure(['base_url' => 'http://127.0.0.1:18083', 'api_key' => 'k', 'secret_key' => 's']);
 
 // 1. 通用调用：method + path + query + body
-$emqx->request('GET', 'api/v5/listeners', ['limit' => 100]);
+EmqxClient::request('GET', 'api/v5/listeners', ['limit' => 100]);
 
 // 2. 已封装分组
-$emqx->clients()->ids();
-$emqx->publish()->message('a/b', ['cmd' => 'reboot']);
+EmqxClient::clients()->ids();
+EmqxClient::publish()->message('a/b', ['cmd' => 'reboot']);
 
 // 3. 接口自省
-$emqx->endpoints();                    // 全部 293 条
-$emqx->endpoints('Configs');           // 指定分组
+EmqxClient::endpoints();               // 全部 293 条
+EmqxClient::endpoints('Configs');      // 指定分组
 \Cnhuzige\Emqx\Api\Definitions::search('listener');
 ```
+
+> 静态代理由 `__callStatic()` 实现，转发到单例上的 API 实例方法（这些方法在类内为 `protected`，类外静态调用走 `__callStatic()`、实例调用走 `__call()`）；未配置时自动读取 `config('emqx')` 或环境变量。方法不存在会抛 `\BadMethodCallException`。

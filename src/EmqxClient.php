@@ -14,32 +14,40 @@ use Cnhuzige\Emqx\Api\Subscriptions;
 use Cnhuzige\Emqx\Transport\HttpTransport;
 
 /**
- * EMQX 5.x REST API 客户端（强制单例，唯一入口 EmqxClient::instance()）
+ * EMQX 5.x REST API 客户端（强制单例 + 静态直调，唯一实例入口 EmqxClient::instance()）
  *
- * 构造函数已私有化，外部 `new EmqxClient(...)` 会直接抛 Error，只能通过静态工厂方法取实例。
+ * 构造函数已私有化，外部 `new EmqxClient(...)` 会直接抛 Error。
+ * 业务代码可直接静态调用 API（__callStatic 自动转发到单例），无需先取实例。
  *
- * 单节点：
- *   $emqx = EmqxClient::instance(['base_url' => 'http://127.0.0.1:18083', 'api_key' => 'k', 'secret_key' => 's']);
+ * 实现说明：PHP 的 __callStatic() 只在目标方法不存在或不可访问时才会触发，
+ * 因此 clients()、publish() 等 API 方法声明为 protected —— 类外静态调用走 __callStatic()，
+ * 类外实例调用走 __call()，两者落到同一份实现，`EmqxClient::clients()` 与 `$client->clients()` 都可用。
  *
- * 集群（多入口，失败自动切换）：
- *   $emqx = EmqxClient::instance([
+ * 单节点（首次静态调用即自动初始化单例）：
+ *   EmqxClient::configure(['base_url' => 'http://127.0.0.1:18083', 'api_key' => 'k', 'secret_key' => 's']);
+ *
+ *   EmqxClient::clients()->all();                  // 全量客户端数组（集群视图）
+ *   EmqxClient::clients()->ids();                  // 全量 clientid 数组
+ *   EmqxClient::clients()->get('868471086438227'); // 单个客户端详情，不存在返回 null
+ *   EmqxClient::publish()->message('a/b', 'hi');   // 发布消息
+ *   EmqxClient::nodes()->all();                    // 节点列表
+ *   EmqxClient::cluster()->overview();             // 集群总览（节点/连接/版本聚合）
+ *   EmqxClient::cluster()->health();               // 各入口可用性与耗时
+ *   EmqxClient::stats()->overview();               // 总览
+ *   EmqxClient::ping();                            // 健康检查
+ *   EmqxClient::request('GET', 'api/v5/nodes');    // 未覆盖接口的通用请求
+ *
+ * 集群（多入口，失败自动切换）在启动时一次性配置即可，后续调用方式相同：
+ *   EmqxClient::configure([
  *       'base_urls' => ['http://192.168.100.71:18083', 'http://192.168.100.72:18083', 'http://192.168.100.73:18083'],
  *       'strategy'  => 'failover',   // failover | round_robin | random
  *       'api_key'   => 'k',
  *       'secret_key'=> 's',
  *   ]);
  *
- *   $emqx->clients()->all();                 // 全量客户端数组（集群视图）
- *   $emqx->clients()->ids();                 // 全量 clientid 数组
- *   $emqx->clients()->get('868471086438227');// 单个客户端详情，不存在返回 null
- *   $emqx->publish()->message('a/b', 'hi');  // 发布消息
- *   $emqx->nodes()->all();                   // 节点列表
- *   $emqx->cluster()->overview();            // 集群总览（节点/连接/版本聚合）
- *   $emqx->cluster()->health();              // 各入口可用性与耗时
- *   $emqx->stats()->overview();              // 总览
- *
- * 常驻进程（Webman / Workerman / 队列）推荐直接 EmqxClient::instance()：
- * 不传参数即按 EmqxClient::configure() → config('emqx') → Config::fromEnv() 的顺序自动初始化单例；
+ * 常驻进程（Webman / Workerman / 队列）无需任何显式初始化：
+ * 静态调用时按 EmqxClient::configure() → config('emqx') → Config::fromEnv() 的顺序自动初始化单例；
+ * 框架集成（如 Laravel 的 ServiceProvider 注册容器单例）仍使用 EmqxClient::instance()，
  * 测试环境可用 EmqxClient::clearInstance() 重置。
  */
 class EmqxClient
@@ -113,9 +121,9 @@ class EmqxClient
      *   // 方式四：显式传参（优先级最高，覆盖上面三种来源）
      *   $emqx = EmqxClient::instance(['base_url' => 'http://127.0.0.1:18083', 'api_key' => 'k', 'secret_key' => 's']);
      *
-     *   // 后续业务代码直接复用同一实例
-     *   $emqx->clients()->ids();
-     *   $emqx->publish()->message('topic', 'hi');
+     *   // 后续业务代码可直接静态调用，无需持有实例
+     *   EmqxClient::clients()->ids();
+     *   EmqxClient::publish()->message('topic', 'hi');
      *
      * @param array|Config|null $config 显式配置，null 表示按优先级自动解析
      * @return self
@@ -145,6 +153,122 @@ class EmqxClient
     public static function clearInstance(): void
     {
         self::$instance = null;
+    }
+
+    /**
+     * 不允许被静态代理转发的名字（小写）
+     *
+     * 覆盖自身静态入口、构造/析构等魔术方法与内部私有方法，避免递归转发或绕过封装。
+     *
+     * @var string[]
+     */
+    private const STATIC_PROXY_RESERVED = [
+        'instance',
+        'configure',
+        'clearinstance',
+        'resolveconfiguration',
+        'frameworkconfiguration',
+        'assertcredentials',
+        'toconfigarray',
+        'api',
+    ];
+
+    /**
+     * 静态调用代理：把未定义的静态方法转发到单例的公开实例方法
+     *
+     * 业务代码无需再显式取实例，可直接静态调用 API：
+     *   EmqxClient::clients()->ids();
+     *   EmqxClient::publish()->message('a/b', 'hi');
+     *   EmqxClient::cluster()->overview();
+     *   EmqxClient::ping();
+     *   EmqxClient::request('GET', 'api/v5/nodes');
+     *
+     * 首次静态调用即自动初始化单例，配置来源与 EmqxClient::instance() 完全一致
+     * （configure() → config('emqx') → Config::fromEnv()），自动解析不到凭证时抛 \RuntimeException。
+     *
+     * 未知方法、非公开方法、静态方法以及 instance()/configure()/clearInstance() 等内部入口一律拒绝转发。
+     *
+     * @param string $name      被调用的静态方法名
+     * @param array  $arguments 调用参数
+     * @return mixed 被转发实例方法的返回值
+     * @throws \BadMethodCallException 方法不存在或不允许通过静态代理调用时
+     */
+    public static function __callStatic(string $name, array $arguments)
+    {
+        $lower = strtolower($name);
+
+        if (strpos($lower, '__') === 0 || in_array($lower, self::STATIC_PROXY_RESERVED, true)) {
+            throw new \BadMethodCallException(sprintf(
+                'EmqxClient::%s() 不允许通过静态代理调用。请直接使用 EmqxClient::instance() / configure() / clearInstance() 等公开静态入口。',
+                $name
+            ));
+        }
+
+        // 先校验方法本身，避免未知方法触发单例初始化（无凭证时的 RuntimeException 会掩盖真实错误）
+        if (!method_exists(self::class, $name)) {
+            throw new \BadMethodCallException(sprintf(
+                'EmqxClient::%s() 不存在：单例上没有名为 %s() 的公开实例方法。可用的静态直调方法包括 clients()、publish()、cluster()、nodes()、stats()、alarms()、banned()、subscriptions()、ping()、request() 等。',
+                $name,
+                $name
+            ));
+        }
+
+        $method = new \ReflectionMethod(self::class, $name);
+
+        if ($method->isPrivate() || $method->isStatic() || $method->isAbstract()) {
+            throw new \BadMethodCallException(sprintf(
+                'EmqxClient::%s() 不允许通过静态代理调用：%s() 不是可外部调用的 API 方法。',
+                $name,
+                $name
+            ));
+        }
+
+        return self::instance()->{$name}(...$arguments);
+    }
+
+    /**
+     * 实例调用代理：$client->clients() 与 EmqxClient::clients() 行为完全一致
+     *
+     * PHP 语义限制：__callStatic() 只在目标方法不存在或不可访问时才会被触发，
+     * 所以 API 实例方法统一声明为 protected —— 类外静态调用命中 __callStatic()，
+     * 类外实例调用命中 __call()，两者最终都落到同一份 protected 实现上。
+     * 对调用方而言，$client->clients() 与 EmqxClient::clients() 写法都不变。
+     *
+     * @param string $name      被调用的实例方法名
+     * @param array  $arguments 调用参数
+     * @return mixed 被转发实例方法的返回值
+     * @throws \BadMethodCallException 方法不存在或不允许外部调用时
+     */
+    public function __call(string $name, array $arguments)
+    {
+        $lower = strtolower($name);
+
+        if (strpos($lower, '__') === 0 || in_array($lower, self::STATIC_PROXY_RESERVED, true)) {
+            throw new \BadMethodCallException(sprintf(
+                'EmqxClient->%s() 不允许调用。请使用 EmqxClient::instance() / configure() / clearInstance() 等公开静态入口。',
+                $name
+            ));
+        }
+
+        if (!method_exists($this, $name)) {
+            throw new \BadMethodCallException(sprintf(
+                'EmqxClient->%s() 不存在：没有名为 %s() 的公开 API 方法。可用的方法包括 clients()、publish()、cluster()、nodes()、stats()、alarms()、banned()、subscriptions()、endpoints()、groups()、ping()、request()、isCluster()、lastNode()、getConfig()、getTransport()。',
+                $name,
+                $name
+            ));
+        }
+
+        $method = new \ReflectionMethod($this, $name);
+
+        if ($method->isPrivate() || $method->isStatic() || $method->isAbstract()) {
+            throw new \BadMethodCallException(sprintf(
+                'EmqxClient->%s() 不允许调用：%s() 不是可外部调用的 API 方法。',
+                $name,
+                $name
+            ));
+        }
+
+        return $this->{$name}(...$arguments);
     }
 
     /**
@@ -261,72 +385,72 @@ class EmqxClient
         $this->transport = new HttpTransport($this->config);
     }
 
-    public function getConfig(): Config
+    protected function getConfig(): Config
     {
         return $this->config;
     }
 
-    public function getTransport(): HttpTransport
+    protected function getTransport(): HttpTransport
     {
         return $this->transport;
     }
 
     /** 是否集群模式（配置了多个入口） */
-    public function isCluster(): bool
+    protected function isCluster(): bool
     {
         return $this->transport->getPool()->isCluster();
     }
 
     /** 最近一次请求实际命中的入口 */
-    public function lastNode(): string
+    protected function lastNode(): string
     {
         return $this->transport->lastNode();
     }
 
     /** 集群管理与聚合 */
-    public function cluster(): Cluster
+    protected function cluster(): Cluster
     {
         return $this->api(Cluster::class);
     }
 
     /** 客户端相关 */
-    public function clients(): Clients
+    protected function clients(): Clients
     {
         return $this->api(Clients::class);
     }
 
     /** 订阅相关 */
-    public function subscriptions(): Subscriptions
+    protected function subscriptions(): Subscriptions
     {
         return $this->api(Subscriptions::class);
     }
 
     /** 消息发布 */
-    public function publish(): Publish
+    protected function publish(): Publish
     {
         return $this->api(Publish::class);
     }
 
     /** 节点相关 */
-    public function nodes(): Nodes
+    protected function nodes(): Nodes
     {
         return $this->api(Nodes::class);
     }
 
     /** 统计与监控 */
-    public function stats(): Stats
+    protected function stats(): Stats
     {
         return $this->api(Stats::class);
     }
 
     /** 告警 */
-    public function alarms(): Alarms
+    protected function alarms(): Alarms
     {
         return $this->api(Alarms::class);
     }
 
     /** 封禁 */
-    public function banned(): Banned
+    protected function banned(): Banned
     {
         return $this->api(Banned::class);
     }
@@ -336,7 +460,7 @@ class EmqxClient
      *
      * @return array|null
      */
-    public function request(string $method, string $path, array $query = [], $body = null, bool $allowNotFound = false): ?array
+    protected function request(string $method, string $path, array $query = [], $body = null, bool $allowNotFound = false): ?array
     {
         return $this->transport->request($method, $path, $query, $body, $allowNotFound);
     }
@@ -347,7 +471,7 @@ class EmqxClient
      * @param string|null $group 指定分组则只返回该组接口
      * @return array 每项形如 [group, method, path, path_params[], query_params[], has_body]
      */
-    public function endpoints(?string $group = null): array
+    protected function endpoints(?string $group = null): array
     {
         return $group === null ? Definitions::ENDPOINTS : Definitions::byGroup($group);
     }
@@ -357,7 +481,7 @@ class EmqxClient
      *
      * @return array<string, int> 数量降序
      */
-    public function groups(): array
+    protected function groups(): array
     {
         return Definitions::groupCount();
     }
@@ -368,7 +492,7 @@ class EmqxClient
      * /api/v5/status 在 EMQX 中返回纯文本（emqx is running），非 JSON 时以 2xx 视为在线。
      * 集群模式下会自动切换入口。
      */
-    public function ping(): bool
+    protected function ping(): bool
     {
         try {
             $resp = $this->transport->request('GET', 'api/v5/status');

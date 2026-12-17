@@ -78,27 +78,34 @@ EMQX_PAGE_SIZE=1000
 
 ---
 
-## 3. 强制单例 —— 唯一入口 EmqxClient::instance()
+## 3. 强制单例 + 静态直调 —— 业务代码不出现 instance()
 
-`EmqxClient` 的构造函数已私有化，外部直接实例化会立刻抛 `Error`，唯一入口是 `EmqxClient::instance()`：首次调用创建一个客户端，后续调用返回同一实例，HTTP 连接池自动复用。
+`EmqxClient` 的构造函数已私有化，外部直接实例化会立刻抛 `Error`。内部是强制单例，对外提供静态调用代理：业务代码直接 `EmqxClient::clients()`、`EmqxClient::ping()`、`EmqxClient::request(...)` 即可，首次静态调用会自动初始化单例，后续调用复用同一实例，HTTP 连接池自动复用。
+
+`EmqxClient::instance()` 仍然保留，仅作为框架集成（容器注册、ServiceProvider）取实例的入口，业务代码不需要写。
 
 配置已经集中在 `config/emqx.php`，业务代码不需要再传配置：
 
 ```php
 use Cnhuzige\Emqx\EmqxClient;
 
-// 自动读取 config('emqx')
-$emqx = EmqxClient::instance();
-
-// 后续任意位置直接复用同一实例
-$ids   = $emqx->clients()->ids();
+// 首次静态调用自动读取 config('emqx') 并初始化单例
+$ids   = EmqxClient::clients()->ids();
 $count = count($ids);
 
-// 测试环境重置单例后重新创建新客户端
+// 任意位置直接静态调用，命中的是同一个单例
+$online = EmqxClient::ping();
+$node   = EmqxClient::lastNode();
+
+// 测试环境重置单例后，下次静态调用会重新创建新客户端
 EmqxClient::clearInstance();
 ```
 
-`instance()` 未传参时的配置解析优先级：
+静态代理规则：`__callStatic()` 只把调用转发到单例上的 **API 实例方法**（`clients()` / `publish()` / `cluster()` / `nodes()` / `stats()` / `alarms()` / `banned()` / `subscriptions()` / `endpoints()` / `groups()` / `ping()` / `request()` / `isCluster()` / `lastNode()` / `getConfig()` / `getTransport()`）；方法不存在（或属于 `instance()` / `configure()` / `clearInstance()` 与内部私有方法）时抛 `\BadMethodCallException` 并带上方法名，不会静默返回 `null`。
+
+这些 API 方法在类内声明为 `protected`——PHP 的 `__callStatic()` 只在目标方法不存在或不可访问时才会触发，因此类外静态调用命中 `__callStatic()`、类外实例调用命中 `__call()`，两者落到同一份实现；`$emqx->clients()` 这类旧写法同样有效。
+
+静态调用未显式配置时的配置解析优先级：
 
 | 优先级 | 来源 | 典型场景 |
 | --- | --- | --- |
@@ -106,21 +113,23 @@ EmqxClient::clearInstance();
 | 2 | `config('emqx')` | Webman / Laravel 的配置文件（本教程推荐） |
 | 3 | `Config::fromEnv()` | 只配了 `.env`，没有配置文件 |
 
-需要显式指定时直接传参，优先级最高：
+需要显式指定时，用 `configure()` 注册全局配置（优先级最高，并重置已有单例），之后照旧静态调用：
 
 ```php
-$emqx = EmqxClient::instance([
+EmqxClient::configure([
     'base_url'   => 'http://127.0.0.1:18083',
     'api_key'    => getenv('EMQX_API_KEY'),
     'secret_key' => getenv('EMQX_SECRET_KEY'),
 ]);
+
+$ids = EmqxClient::clients()->ids();
 ```
 
 `config/emqx.php` 与 `.env` 都没给出 `api_key` / `secret_key` 时抛 `\RuntimeException`，不会用空凭证发起请求：
 
 ```php
 try {
-    $emqx = EmqxClient::instance();
+    $ids = EmqxClient::clients()->ids(); // 首次静态调用触发自动初始化
 } catch (\RuntimeException $e) {
     echo $e->getMessage(); // 提示 configure() / config('emqx') / 环境变量 三种途径
 }
@@ -157,21 +166,19 @@ class EmqxController
     /** 健康检查：入口是否可用、当前命中哪个节点 */
     public function health(Request $request): Response
     {
-        $emqx = EmqxClient::instance();
-
         return json([
-            'online'    => $emqx->ping(),
-            'cluster'   => $emqx->isCluster(),
-            'last_node' => $emqx->lastNode(),
-            'entries'   => $emqx->getConfig()->getBaseUrls(),
-            'health'    => $emqx->isCluster() ? $emqx->cluster()->health() : [],
+            'online'    => EmqxClient::ping(),
+            'cluster'   => EmqxClient::isCluster(),
+            'last_node' => EmqxClient::lastNode(),
+            'entries'   => EmqxClient::getConfig()->getBaseUrls(),
+            'health'    => EmqxClient::isCluster() ? EmqxClient::cluster()->health() : [],
         ]);
     }
 
     /** 集群总览：节点数、连接数、版本聚合 */
     public function overview(Request $request): Response
     {
-        return json(EmqxClient::instance()->cluster()->overview());
+        return json(EmqxClient::cluster()->overview());
     }
 
     /** 全量 clientid（不落库，直接返数组） */
@@ -182,7 +189,7 @@ class EmqxController
             'connected' => $request->get('connected'),
         ], static fn($v) => $v !== null && $v !== '');
 
-        $ids = EmqxClient::instance()->clients()->ids($filters);
+        $ids = EmqxClient::clients()->ids($filters);
 
         return json(['total' => count($ids), 'clientids' => $ids]);
     }
@@ -190,8 +197,7 @@ class EmqxController
     /** 单客户端详情 + 订阅 */
     public function client(Request $request, string $clientId): Response
     {
-        $emqx = EmqxClient::instance();
-        $info = $emqx->clients()->get($clientId);
+        $info = EmqxClient::clients()->get($clientId);
 
         if ($info === null) {
             return json(['code' => 404, 'msg' => 'clientid 不存在'], 404);
@@ -199,7 +205,7 @@ class EmqxController
 
         return json([
             'client'        => $info,
-            'subscriptions' => $emqx->clients()->subscriptions($clientId),
+            'subscriptions' => EmqxClient::clients()->subscriptions($clientId),
         ]);
     }
 
@@ -214,7 +220,7 @@ class EmqxController
             return json(['code' => 400, 'msg' => 'topic 不能为空'], 400);
         }
 
-        $res = EmqxClient::instance()->publish()->message(
+        $res = EmqxClient::publish()->message(
             $topic,
             $payload,
             (int)($data['qos'] ?? 0),
@@ -277,16 +283,15 @@ class EmqxCrontab
 {
     public function onWorkerStart(): void
     {
-        // 每 30 秒采集一次全量在线 clientid，复用进程内单例实例
+        // 每 30 秒采集一次全量在线 clientid，静态调用自动复用进程内单例
         new Crontab('*/30 * * * * *', static function () {
             try {
-                $emqx = EmqxClient::instance();
-                $ids   = $emqx->clients()->onlineIds();
+                $ids = EmqxClient::clients()->onlineIds();
                 echo sprintf(
                     "[%s] emqx online=%d entry=%s\n",
                     date('Y-m-d H:i:s'),
                     count($ids),
-                    $emqx->lastNode()
+                    EmqxClient::lastNode()
                 );
                 // 需要落库时在此写 MySQL / Redis，客户端本身不写文件、不落库
             } catch (\Throwable $e) {
@@ -324,32 +329,35 @@ composer require workerman/crontab
 
 | 调用 | 说明 |
 |---|---|
-| `$emqx->ping()` | 健康检查，返回 bool，集群模式自动切入口 |
-| `$emqx->isCluster()` | 是否配置了多入口 |
-| `$emqx->lastNode()` | 最近一次请求实际命中哪个入口 |
-| `clients()->all($filters, $limit)` | 全量客户端数组，自动翻页 |
-| `clients()->ids($filters)` | 全量 clientid 数组（只返数组，不落库） |
-| `clients()->onlineIds($filters)` | 全量在线 clientid |
-| `clients()->get($clientId)` | 单个详情，不存在返回 `null` |
-| `clients()->isOnline($clientId)` | 是否在线 |
-| `clients()->subscriptions($clientId)` | 该客户端订阅列表 |
-| `clients()->subscribe($clientId, $topic, $qos)` | 代客户端订阅 |
-| `clients()->unsubscribe($clientId, $topic)` | 取消订阅 |
-| `clients()->kickout($clientId)` | 踢下线 |
-| `clients()->authInfo($clientId)` | 认证信息 |
-| `publish()->message($topic, $payload, $qos, $retain)` | 发布单条消息 |
-| `publish()->bulk($messages)` | 批量发布 |
-| `cluster()->overview()` | 集群聚合：节点数、连接数、版本 |
-| `cluster()->health()` | 各入口可用性与耗时 |
-| `cluster()->poolStatus()` | 入口池状态与冷却情况 |
-| `cluster()->clientDistribution()` | 各节点客户端分布 |
-| `cluster()->nodes()` | 集群节点列表 |
-| `cluster()->allNodeStats()` / `allNodeMetrics()` | 全部节点统计 / 指标 |
-| `nodes()->all()` / `nodes()->get($node)` | 节点列表 / 单节点 |
-| `stats()->overview()` / `stats()->metrics()` | 概览 / 指标 |
-| `subscriptions()->byTopic($topic)` | 按主题反查订阅 |
-| `$emqx->request($method, $path, $query, $body)` | 调用未封装的接口 |
-| `$emqx->endpoints($group)` | 内置 293 条接口清单 |
+| `EmqxClient::ping()` | 健康检查，返回 bool，集群模式自动切入口 |
+| `EmqxClient::isCluster()` | 是否配置了多入口 |
+| `EmqxClient::lastNode()` | 最近一次请求实际命中哪个入口 |
+| `EmqxClient::getConfig()` | 当前配置对象（`getBaseUrls()` 等） |
+| `EmqxClient::clients()->all($filters, $limit)` | 全量客户端数组，自动翻页 |
+| `EmqxClient::clients()->ids($filters)` | 全量 clientid 数组（只返数组，不落库） |
+| `EmqxClient::clients()->onlineIds($filters)` | 全量在线 clientid |
+| `EmqxClient::clients()->get($clientId)` | 单个详情，不存在返回 `null` |
+| `EmqxClient::clients()->isOnline($clientId)` | 是否在线 |
+| `EmqxClient::clients()->subscriptions($clientId)` | 该客户端订阅列表 |
+| `EmqxClient::clients()->subscribe($clientId, $topic, $qos)` | 代客户端订阅 |
+| `EmqxClient::clients()->unsubscribe($clientId, $topic)` | 取消订阅 |
+| `EmqxClient::clients()->kickout($clientId)` | 踢下线 |
+| `EmqxClient::clients()->authInfo($clientId)` | 认证信息 |
+| `EmqxClient::publish()->message($topic, $payload, $qos, $retain)` | 发布单条消息 |
+| `EmqxClient::publish()->bulk($messages)` | 批量发布 |
+| `EmqxClient::cluster()->overview()` | 集群聚合：节点数、连接数、版本 |
+| `EmqxClient::cluster()->health()` | 各入口可用性与耗时 |
+| `EmqxClient::cluster()->poolStatus()` | 入口池状态与冷却情况 |
+| `EmqxClient::cluster()->clientDistribution()` | 各节点客户端分布 |
+| `EmqxClient::cluster()->nodes()` | 集群节点列表 |
+| `EmqxClient::cluster()->allNodeStats()` / `allNodeMetrics()` | 全部节点统计 / 指标 |
+| `EmqxClient::nodes()->all()` / `nodes()->get($node)` | 节点列表 / 单节点 |
+| `EmqxClient::stats()->overview()` / `stats()->metrics()` | 概览 / 指标 |
+| `EmqxClient::subscriptions()->byTopic($topic)` | 按主题反查订阅 |
+| `EmqxClient::request($method, $path, $query, $body)` | 调用未封装的接口 |
+| `EmqxClient::endpoints($group)` | 内置 293 条接口清单 |
+
+> 以上均为静态直调写法，等价于先 `EmqxClient::instance()` 再调同名方法（`$emqx->clients()` 同样有效）；静态代理只转发 API 实例方法，其余一律抛 `\BadMethodCallException`。
 
 ---
 
