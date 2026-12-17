@@ -635,7 +635,7 @@ MQTT 订阅/主题（13 个接口）
 ```php
 use Cnhuzige\Emqx\EmqxClient;
 
-$emqx = new EmqxClient(['base_url' => 'http://127.0.0.1:18083', 'api_key' => 'k', 'secret_key' => 's']);
+$emqx = EmqxClient::instance(['base_url' => 'http://127.0.0.1:18083', 'api_key' => 'k', 'secret_key' => 's']);
 
 // 1. 通用调用：method + path + query + body
 $emqx->request('GET', 'api/v5/listeners', ['limit' => 100]);

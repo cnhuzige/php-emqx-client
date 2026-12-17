@@ -14,13 +14,15 @@ use Cnhuzige\Emqx\Api\Subscriptions;
 use Cnhuzige\Emqx\Transport\HttpTransport;
 
 /**
- * EMQX 5.x REST API 客户端（统一入口）
+ * EMQX 5.x REST API 客户端（强制单例，唯一入口 EmqxClient::instance()）
+ *
+ * 构造函数已私有化，外部 `new EmqxClient(...)` 会直接抛 Error，只能通过静态工厂方法取实例。
  *
  * 单节点：
- *   $emqx = new EmqxClient(['base_url' => 'http://127.0.0.1:18083', 'api_key' => 'k', 'secret_key' => 's']);
+ *   $emqx = EmqxClient::instance(['base_url' => 'http://127.0.0.1:18083', 'api_key' => 'k', 'secret_key' => 's']);
  *
  * 集群（多入口，失败自动切换）：
- *   $emqx = new EmqxClient([
+ *   $emqx = EmqxClient::instance([
  *       'base_urls' => ['http://192.168.100.71:18083', 'http://192.168.100.72:18083', 'http://192.168.100.73:18083'],
  *       'strategy'  => 'failover',   // failover | round_robin | random
  *       'api_key'   => 'k',
@@ -36,8 +38,9 @@ use Cnhuzige\Emqx\Transport\HttpTransport;
  *   $emqx->cluster()->health();              // 各入口可用性与耗时
  *   $emqx->stats()->overview();              // 总览
  *
- * 常驻进程（Webman / Workerman / 队列）推荐用 EmqxClient::instance()：
- * 不传参数即按 EmqxClient::configure() → config('emqx') → Config::fromEnv() 的顺序自动初始化单例。
+ * 常驻进程（Webman / Workerman / 队列）推荐直接 EmqxClient::instance()：
+ * 不传参数即按 EmqxClient::configure() → config('emqx') → Config::fromEnv() 的顺序自动初始化单例；
+ * 测试环境可用 EmqxClient::clearInstance() 重置。
  */
 class EmqxClient
 {
@@ -86,7 +89,7 @@ class EmqxClient
     }
 
     /**
-     * 进程内单例工厂方法（与原有 new 用法完全兼容）
+     * 进程内单例工厂方法（唯一创建入口）
      *
      * 首次调用时决定配置来源，之后所有调用均返回同一实例，参数被忽略：
      *   1. 显式传入 $config（数组或 Config）——优先级最高，不做凭证校验，凭证错误由 EMQX 返回 401/403；
@@ -241,11 +244,12 @@ class EmqxClient
     }
 
     /**
-     * @param array|Config|null $config    配置数组或 Config 实例，null 表示全部使用默认值
-     * @param HttpTransport|null $transport 自定义传输层（测试注入用）
+     * 私有构造：外部无法实例化，唯一入口为 EmqxClient::instance()
+     *
+     * @param array|Config|null $config 配置数组或 Config 实例，null 表示全部使用默认值
      * @throws \InvalidArgumentException 配置类型不合法时
      */
-    public function __construct($config = null, ?HttpTransport $transport = null)
+    private function __construct($config = null)
     {
         if ($config !== null && !$config instanceof Config && !is_array($config)) {
             throw new \InvalidArgumentException(
@@ -254,7 +258,7 @@ class EmqxClient
         }
 
         $this->config    = $config instanceof Config ? $config : new Config($config ?: []);
-        $this->transport = $transport ?: new HttpTransport($this->config);
+        $this->transport = new HttpTransport($this->config);
     }
 
     public function getConfig(): Config

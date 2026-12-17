@@ -78,9 +78,9 @@ EMQX_PAGE_SIZE=1000
 
 ---
 
-## 3. 进程内单例 —— 配置就位后直接调用 EmqxClient::instance()
+## 3. 强制单例 —— 唯一入口 EmqxClient::instance()
 
-包已内置进程内单例：首次调用创建一个客户端，后续调用返回同一实例，HTTP 连接池自动复用。
+`EmqxClient` 的构造函数已私有化，外部直接实例化会立刻抛 `Error`，唯一入口是 `EmqxClient::instance()`：首次调用创建一个客户端，后续调用返回同一实例，HTTP 连接池自动复用。
 
 配置已经集中在 `config/emqx.php`，业务代码不需要再传配置：
 

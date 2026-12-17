@@ -44,12 +44,14 @@ composer require cnhuzige/php-emqx-client:dev-main
 
 ## 快速开始
 
+`EmqxClient` 是**强制单例**：构造函数已私有化，外部 `new EmqxClient(...)` 会直接报 `Error`，唯一入口是 `EmqxClient::instance()`。首次调用传入配置，之后复用同一实例。
+
 ```php
 require __DIR__ . '/vendor/autoload.php';
 
 use Cnhuzige\Emqx\EmqxClient;
 
-$emqx = new EmqxClient([
+$emqx = EmqxClient::instance([
     'base_url'   => 'http://127.0.0.1:18083',
     'api_key'    => 'your_api_key',
     'secret_key' => 'your_secret_key',
@@ -72,9 +74,9 @@ $client = $emqx->clients()->get('868471086438227');
 $emqx->publish()->message('zhl/down/868471086438227', ['cmd' => 'reboot'], 0);
 ```
 
-### 进程内单例（常驻进程 / Webman / Workerman 推荐）
+### 单例用法（唯一入口）
 
-常驻进程里用静态工厂方法复用同一个客户端实例，HTTP 连接池随之复用：
+`EmqxClient` 只允许通过静态工厂方法获取实例，常驻进程里复用同一个客户端，HTTP 连接池随之复用：
 
 ```php
 use Cnhuzige\Emqx\EmqxClient;
@@ -90,6 +92,8 @@ $emqx = EmqxClient::instance([
 $ids   = $emqx->clients()->ids();
 $count = count($ids);
 ```
+
+注意：构造函数已私有化，外部直接实例化（`new EmqxClient`）会立即抛 `Error: Call to private EmqxClient::__construct()`，必须走上面的工厂方法。
 
 #### 自动初始化：`EmqxClient::instance()` 不带参数
 
@@ -168,7 +172,7 @@ EMQX 集群的 REST API 本身即集群视图（`/api/v5/clients`、`/api/v5/nod
 ### 多入口配置
 
 ```php
-$emqx = new EmqxClient([
+$emqx = EmqxClient::instance([
     'base_urls' => [
         'http://192.168.100.71:18083',
         'http://192.168.100.72:18083',
@@ -309,7 +313,7 @@ $ret = $emqx->request('GET', 'api/v5/listeners', ['limit' => 100]);
 | `Exception\AuthenticationException` | HTTP 401/403，如 `BAD_API_KEY_OR_SECRET` |
 | `Exception\NotFoundException` | HTTP 404，如 `CLIENTID_NOT_FOUND` |
 
-配置相关还会抛两个原生异常：`\RuntimeException`（`instance()` 自动解析后仍无可用 `api_key` / `secret_key`）、`\InvalidArgumentException`（`configure()` 或构造函数收到的配置类型不合法）。
+配置相关还会抛两个原生异常：`\RuntimeException`（`instance()` 自动解析后仍无可用 `api_key` / `secret_key`）、`\InvalidArgumentException`（`configure()` 收到的配置类型不合法）。
 
 ```php
 use Cnhuzige\Emqx\Exception\AuthenticationException;
@@ -331,8 +335,9 @@ use Cnhuzige\Emqx\EmqxClient;
 // 单例自动初始化：未显式配置时回落到环境变量
 $emqx = EmqxClient::instance();
 
-// 显式用环境变量构造（不走单例）
-$emqx = new EmqxClient(Config::fromEnv());
+// 也可先把环境变量配置注册为全局配置，再由单例读取
+EmqxClient::configure(Config::fromEnv());
+$emqx = EmqxClient::instance();
 ```
 
 支持：`EMQX_BASE_URL`、`EMQX_BASE_URLS`（逗号分隔多入口，优先于 `EMQX_BASE_URL`）、`EMQX_API_KEY`、`EMQX_SECRET_KEY`、`EMQX_TIMEOUT`、`EMQX_RETRY`、`EMQX_CLUSTER_STRATEGY`、`EMQX_NODE_COOLDOWN`
@@ -399,7 +404,7 @@ use Cnhuzige\Emqx\EmqxClient;
 
 return [
     EmqxClient::class => function () {
-        return new EmqxClient(config('emqx', []));
+        return EmqxClient::instance();
     },
 ];
 ```

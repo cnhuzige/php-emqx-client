@@ -3,7 +3,6 @@
 namespace Cnhuzige\Emqx\Integration\Laravel;
 
 use Illuminate\Support\ServiceProvider;
-use Cnhuzige\Emqx\Config;
 use Cnhuzige\Emqx\EmqxClient;
 
 /**
@@ -16,7 +15,8 @@ class EmqxServiceProvider extends ServiceProvider
         $this->mergeConfigFrom(__DIR__ . '/../../../config/emqx.php', 'emqx');
 
         $this->app->singleton(EmqxClient::class, function () {
-            return new EmqxClient(new Config((array)config('emqx', [])));
+            // EmqxClient 为强制单例，容器只是把同一个 instance() 暴露给依赖注入
+            return EmqxClient::instance();
         });
 
         $this->app->alias(EmqxClient::class, 'emqx');
